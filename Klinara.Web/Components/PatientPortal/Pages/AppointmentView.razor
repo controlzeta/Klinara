@@ -6,11 +6,11 @@
 @inject PatientPortalSessionState SessionState
 @inject NavigationManager NavigationManager
 
-<div class="appointment-view-card card shadow-sm p-4 my-3 max-w-2xl mx-auto" style="max-width: 650px;">
+<div class="appointment-view-card card shadow-sm p-4 my-3 max-w-2xl mx-auto" style="max-width: 650px;" role="main" aria-labelledby="appt-title">
     @if (_isLoading)
     {
-        <div class="text-center py-5">
-            <div class="spinner-border text-primary mb-3" role="status"></div>
+        <div class="text-center py-5" role="status" aria-live="polite" aria-label="Cargando cita">
+            <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
             <h5>Cargando información de tu cita...</h5>
         </div>
     }
@@ -18,8 +18,9 @@
     {
         <div class="text-center py-4">
             <div class="rounded-circle bg-warning-subtle text-warning d-inline-flex align-items-center justify-content-center mb-3"
-                 style="width: 56px; height: 56px;">
-                <i class="bi bi-calendar-x fs-2"></i>
+                 style="width: 56px; height: 56px;"
+                 aria-hidden="true">
+                <i class="bi bi-calendar-x fs-2" aria-hidden="true"></i>
             </div>
             <h4 class="fw-bold mb-2">No se encontró la cita</h4>
             <p class="text-muted mb-4">
@@ -27,18 +28,19 @@
             </p>
 
             <div class="card bg-light p-3 mb-4 text-start">
-                <label class="form-label fw-bold small">¿Tienes un código o token de cita?</label>
+                <label for="manual-token" class="form-label fw-bold small">¿Tienes un código o token de cita?</label>
                 <div class="input-group">
-                    <input type="text" class="form-control" @bind="_manualToken" placeholder="Pega tu token aquí..." />
-                    <button class="btn btn-primary" @onclick="LoadWithManualToken">Consultar</button>
+                    <input id="manual-token" type="text" class="form-control" @bind="_manualToken" placeholder="Pega tu token aquí..." aria-describedby="token-help" />
+                    <div id="token-help" class="form-text">Token de confirmación o gestión</div>
+                    <button class="btn btn-primary" @onclick="LoadWithManualToken" type="button">Consultar</button>
                 </div>
             </div>
 
             <div class="d-grid gap-2">
-                <a class="btn btn-outline-primary" href="/portal/@ContextClinicSubdomain/verify">
+                <a class="btn btn-outline-primary" href="/portal/@ContextClinicSubdomain/verify" aria-label="Reservar nueva cita">
                     Reservar una cita
                 </a>
-                <a class="btn btn-outline-secondary" href="/portal/@ContextClinicSubdomain">
+                <a class="btn btn-outline-secondary" href="/portal/@ContextClinicSubdomain" aria-label="Volver al inicio">
                     Volver al inicio
                 </a>
             </div>
@@ -48,11 +50,11 @@
     {
         <div class="d-flex align-items-center justify-content-between mb-4 border-bottom pb-3">
             <div>
-                <h4 class="fw-bold text-primary mb-0">Detalles de la Cita</h4>
+                <h4 id="appt-title" class="fw-bold text-primary mb-0">Detalles de la Cita</h4>
                 <small class="text-muted">@_appointment.ClinicName</small>
             </div>
             <div>
-                <span class="badge @GetStatusBadgeClass(_appointment.Status) fs-6 px-3 py-2">
+                <span class="badge @GetStatusBadgeClass(_appointment.Status) fs-6 px-3 py-2" aria-label="Estado: @GetStatusText(_appointment.Status)">
                     @GetStatusText(_appointment.Status)
                 </span>
             </div>
@@ -72,7 +74,7 @@
             <div class="col-12 col-md-6">
                 <label class="text-muted small text-uppercase fw-bold">Fecha y Hora</label>
                 <div class="fw-semibold">
-                    <i class="bi bi-clock me-1 text-primary"></i>
+                    <i class="bi bi-clock me-1 text-primary" aria-hidden="true"></i>
                     @_appointment.StartAt.ToString("dddd d 'de' MMMM, yyyy", new System.Globalization.CultureInfo("es-MX"))
                 </div>
                 <div class="text-muted">
@@ -83,7 +85,7 @@
             <div class="col-12 col-md-6">
                 <label class="text-muted small text-uppercase fw-bold">Tipo de Consulta</label>
                 <div>
-                    <span class="badge bg-light text-dark border">
+                    <span class="badge bg-light text-dark border" aria-label="Tipo: @GetTypeText(_appointment.Type)">
                         @GetTypeText(_appointment.Type)
                     </span>
                 </div>
@@ -100,7 +102,7 @@
             @if (!string.IsNullOrEmpty(_appointment.CancellationReason))
             {
                 <div class="col-12">
-                    <div class="alert alert-secondary mb-0">
+                    <div class="alert alert-secondary mb-0" role="alert">
                         <strong>Motivo de cancelación:</strong> @_appointment.CancellationReason
                     </div>
                 </div>
@@ -111,11 +113,11 @@
             @if (_appointment.Status == AppointmentStatus.Scheduled || _appointment.Status == AppointmentStatus.Confirmed)
             {
                 var currentToken = GetEffectiveToken();
-                <a class="btn btn-outline-danger" href="/portal/@ContextClinicSubdomain/cancel/@currentToken">
-                    <i class="bi bi-x-circle me-1"></i> Cancelar cita
+                <a class="btn btn-outline-danger" href="/portal/@ContextClinicSubdomain/cancel/@currentToken" aria-label="Cancelar cita">
+                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i> Cancelar cita
                 </a>
             }
-            <a class="btn btn-outline-secondary ms-auto" href="/portal/@ContextClinicSubdomain">
+            <a class="btn btn-outline-secondary ms-auto" href="/portal/@ContextClinicSubdomain" aria-label="Volver al inicio">
                 Volver al inicio
             </a>
         </div>

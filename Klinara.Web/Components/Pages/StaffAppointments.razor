@@ -20,30 +20,32 @@
             <h2 class="fw-bold text-primary mb-1">Agenda de Citas</h2>
             <p class="text-muted mb-0">Gestión de consultas médicas del personal</p>
         </div>
-        <button class="btn btn-primary" @onclick="() => _showNewModal = true">
-            <i class="bi bi-calendar-plus me-1"></i> Agendar Cita
+        <button class="btn btn-primary" @onclick="() => _showNewModal = true" aria-label="Agendar nueva cita">
+            <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Agendar Cita
         </button>
     </div>
 
     @if (!string.IsNullOrEmpty(_statusMessage))
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
             @_statusMessage
-            <button type="button" class="btn-close" @onclick="() => _statusMessage = null"></button>
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
         </div>
     }
 
     @if (_isLoading)
     {
         <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status"></div>
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando citas">
+                <span class="visually-hidden">Cargando citas...</span>
+            </div>
             <p class="mt-2 text-muted">Cargando citas...</p>
         </div>
     }
     else if (_appointments == null || !_appointments.Any())
     {
         <div class="card p-5 text-center shadow-sm">
-            <i class="bi bi-calendar-x display-4 text-muted mb-3"></i>
+            <i class="bi bi-calendar-x display-4 text-muted mb-3" aria-hidden="true"></i>
             <h5>No hay citas registradas</h5>
             <p class="text-muted">Agenda una nueva cita para comenzar.</p>
         </div>
@@ -52,15 +54,15 @@
     {
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" role="grid">
                     <thead class="table-light">
                         <tr>
-                            <th>Fecha y Hora</th>
-                            <th>Paciente</th>
-                            <th>Doctor</th>
-                            <th>Tipo</th>
-                            <th>Estado</th>
-                            <th class="text-end">Acciones</th>
+                            <th scope="col">Fecha y Hora</th>
+                            <th scope="col">Paciente</th>
+                            <th scope="col">Doctor</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -77,24 +79,26 @@
                                 </td>
                                 <td>@(app.Doctor?.UserName ?? "N/A")</td>
                                 <td>
-                                    <span class="badge bg-light text-dark border">@app.Type</span>
+                                    <span class="badge bg-light text-dark border" aria-label="Tipo: @app.Type">@app.Type</span>
                                 </td>
                                 <td>
-                                    <span class="badge @GetBadgeClass(app.Status)">@app.Status</span>
+                                    <span class="badge @GetBadgeClass(app.Status)" aria-label="Estado: @app.Status">@app.Status</span>
                                     @if (app.IsLateCancellation)
                                     {
-                                        <span class="badge bg-danger ms-1">Tardía</span>
+                                        <span class="badge bg-danger ms-1" aria-label="Cancelación tardía">Tardía</span>
                                     }
                                 </td>
                                 <td class="text-end">
                                     @if (app.Status == AppointmentStatus.Scheduled || app.Status == AppointmentStatus.Confirmed)
                                     {
-                                        <button class="btn btn-sm btn-outline-warning me-1" @onclick="() => MarkNoShow(app)">
-                                            No-Show
-                                        </button>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAppointment(app)">
-                                            Cancelar
-                                        </button>
+                                        <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de cita">
+                                            <button class="btn btn-outline-warning" @onclick="() => MarkNoShow(app)" aria-label="Marcar como No-Show: @(app.Patient?.FullName ?? "paciente")">
+                                                No-Show
+                                            </button>
+                                            <button class="btn btn-outline-danger" @onclick="() => CancelAppointment(app)" aria-label="Cancelar cita de @(app.Patient?.FullName ?? "paciente")">
+                                                Cancelar
+                                            </button>
+                                        </div>
                                     }
                                 </td>
                             </tr>
@@ -106,17 +110,17 @@
     }
 </div>
 
-<div class="modal fade @(_showNewModal ? "show d-block" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" role="dialog">
+<div class="modal fade @(_showNewModal ? "show d-block" : "")" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" role="dialog" aria-modal="true" aria-labelledby="modal-new-appointment-title">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Nueva Cita (Staff)</h5>
-                    <button type="button" class="btn-close" @onclick="() => _showNewModal = false"></button>
+                    <h5 id="modal-new-appointment-title" class="modal-title fw-bold">Nueva Cita (Staff)</h5>
+                    <button type="button" class="btn-close" @onclick="() => _showNewModal = false" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Paciente *</label>
-                        <select class="form-select" @bind="_selectedPatientId">
+                        <label for="staff-patient" class="form-label fw-semibold">Paciente *</label>
+                        <select id="staff-patient" class="form-select" @bind="_selectedPatientId" aria-required="true">
                             <option value="@Guid.Empty">-- Selecciona un paciente --</option>
                             @foreach (var p in _availablePatients)
                             {
@@ -125,8 +129,8 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Doctor *</label>
-                        <select class="form-select" @bind="_selectedDoctorId">
+                        <label for="staff-doctor" class="form-label fw-semibold">Doctor *</label>
+                        <select id="staff-doctor" class="form-select" @bind="_selectedDoctorId" aria-required="true">
                             <option value="@Guid.Empty">-- Selecciona un doctor --</option>
                             @foreach (var d in _availableDoctors)
                             {
@@ -136,17 +140,18 @@
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-6">
-                            <label class="form-label fw-semibold">Fecha y Hora Inicio *</label>
-                            <input type="datetime-local" class="form-control" @bind="_startAt" />
+                            <label for="staff-start" class="form-label fw-semibold">Fecha y Hora Inicio *</label>
+                            <input id="staff-start" type="datetime-local" class="form-control" @bind="_startAt" aria-required="true" />
                         </div>
                         <div class="col-6">
-                            <label class="form-label fw-semibold">Duración (min)</label>
-                            <input type="number" class="form-control" @bind="_durationMinutes" />
+                            <label for="staff-duration" class="form-label fw-semibold">Duración (min)</label>
+                            <input id="staff-duration" type="number" class="form-control" @bind="_durationMinutes" aria-describedby="duration-help" />
+                            <div id="duration-help" class="form-text">Duración en minutos (ej. 30)</div>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Tipo</label>
-                        <select class="form-select" @bind="_type">
+                        <label for="staff-type" class="form-label fw-semibold">Tipo</label>
+                        <select id="staff-type" class="form-select" @bind="_type">
                             <option value="@AppointmentType.FirstVisit">Primera vez</option>
                             <option value="@AppointmentType.FollowUp">Control / Seguimiento</option>
                             <option value="@AppointmentType.Procedure">Procedimiento</option>
@@ -154,8 +159,9 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Notas</label>
-                        <textarea class="form-control" rows="2" @bind="_notes"></textarea>
+                        <label for="staff-notes" class="form-label fw-semibold">Notas</label>
+                        <textarea id="staff-notes" class="form-control" rows="2" @bind="_notes" aria-describedby="notes-help"></textarea>
+                        <div id="notes-help" class="form-text">Notas adicionales para la cita</div>
                     </div>
                 </div>
                 <div class="modal-footer">

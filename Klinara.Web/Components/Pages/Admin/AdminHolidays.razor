@@ -1,0 +1,453 @@
+@page "/admin/holidays"
+@layout AdminLayout
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using System.ComponentModel.DataAnnotations
+@using Klinara.Web.Data
+@using Klinara.Web.Authorization
+@attribute [Authorize(Policy = "CanManageSchedules")]
+@rendermode InteractiveServer
+@inject ApplicationDbContext DbContext
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Festivos - Administración Global</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-primary mb-1">Festivos de Clínicas</h2>
+            <p class="text-muted mb-0">Administración global de días festivos por clínica</p>
+        </div>
+        <button class="btn btn-primary" @onclick="() => OpenModal(null)" aria-label="Crear nuevo festivo">
+            <i class="bi bi-calendar-event me-1" aria-hidden="true"></i> Nuevo Festivo
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
+            @_statusMessage
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
+        </div>
+    }
+
+    <!-- Filtros -->
+    <div class="card p-3 mb-4 shadow-sm bg-light border-0">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label for="filter-clinic" class="form-label fw-bold small text-muted">Clínica</label>
+                <select id="filter-clinic" class="form-select" value="@_selectedClinicId" @onchange="OnSelectedClinicChanged">
+                    <option value="">Todas las clínicas</option>
+                    @foreach (var c in _clinics)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="filter-type" class="form-label fw-bold small text-muted">Tipo</label>
+                <select id="filter-type" class="form-select" value="@_selectedType" @onchange="OnSelectedTypeChanged">
+                    <option value="">Todos</option>
+                    <option value="full">Día completo</option>
+                    <option value="partial">Parcial</option>
+                    <option value="recurring">Recurrente</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold small text-muted">Rango fecha</label>
+                <div class="input-group">
+                    <label for="filter-date-from" class="visually-hidden">Fecha desde</label>
+                    <input id="filter-date-from" type="date" class="form-control" @bind="_dateFrom" placeholder="Desde" aria-label="Fecha desde" />
+                    <span class="input-group-text">a</span>
+                    <label for="filter-date-to" class="visually-hidden">Fecha hasta</label>
+                    <input id="filter-date-to" type="date" class="form-control" @bind="_dateTo" placeholder="Hasta" aria-label="Fecha hasta" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando festivos">
+                <span class="visually-hidden">Cargando festivos...</span>
+            </div>
+            <p class="mt-2 text-muted">Cargando festivos...</p>
+        </div>
+    }
+    else if (_filteredHolidays == null || !_filteredHolidays.Any())
+    {
+        <div class="card p-5 text-center shadow-sm">
+            <i class="bi bi-calendar-x display-4 text-muted mb-3" aria-hidden="true"></i>
+            <h5>No hay festivos configurados</h5>
+            <p class="text-muted">Crea el primer festivo para una clínica.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" role="grid">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Clínica</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Horario (si parcial)</th>
+                            <th scope="col">Recurrente</th>
+                            <th scope="col">Creado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in _filteredHolidays)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@h.Clinic?.Name</div>
+                                </td>
+                                <td>@h.Name</td>
+                                <td>@h.Date.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <span class="badge @GetTypeBadgeClass(h)" aria-label="Tipo: @GetTypeLabel(h)">
+                                        @GetTypeLabel(h)
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (!h.IsFullDay && h.StartTime.HasValue && h.EndTime.HasValue)
+                                    {
+                                        var startStr = h.StartTime.Value.ToString("HH:mm");
+                                        var endStr = h.EndTime.Value.ToString("HH:mm");
+                                        <span class="badge bg-light text-dark border" aria-label="Horario: @startStr - @endStr">@startStr - @endStr</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted" aria-label="Día completo">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @(h.IsRecurring ? "bg-success" : "bg-secondary")" aria-label="Recurrente: @(h.IsRecurring ? "Sí" : "No")">
+                                        @(h.IsRecurring ? "Sí" : "No")
+                                    </span>
+                                </td>
+                                <td>@h.CreatedAt.ToString("dd/MM/yyyy")</td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de festivo">
+                                        <button class="btn btn-outline-primary" @onclick="() => OpenModal(h)" aria-label="Editar festivo @h.Name">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Editar</span>
+                                        </button>
+                                        <button class="btn btn-outline-danger" @onclick="() => DeleteHoliday(h)" aria-label="Eliminar festivo @h.Name">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Eliminar</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal Editar Festivo -->
+@if (_showModal)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-holiday-title">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modal-holiday-title" class="modal-title fw-bold">@(_editingHoliday == null ? "Nuevo Festivo" : "Editar Festivo")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Cerrar modal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="_formModel" OnValidSubmit="SaveHoliday">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" role="alert" aria-live="polite" />
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="holiday-clinic" class="form-label fw-semibold">Clínica *</label>
+                                <InputSelect id="holiday-clinic" class="form-select" @bind-Value="_formModel.ClinicId" aria-required="true">
+                                    <option value="">Seleccione clínica</option>
+                                    @foreach (var c in _availableClinics)
+                                    {
+                                        <option value="@c.Id">@c.Name</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="holiday-name" class="form-label fw-semibold">Nombre *</label>
+                                <InputText id="holiday-name" class="form-control" @bind-Value="_formModel.Name" placeholder="Ej. Día de la Independencia" aria-required="true" aria-describedby="name-help" />
+                                <div id="name-help" class="form-text">Nombre descriptivo del festivo</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="holiday-date" class="form-label fw-semibold">Fecha *</label>
+                                <InputDate id="holiday-date" class="form-control" @bind-Value="_formModel.Date" aria-required="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="holiday-type" class="form-label fw-semibold">Tipo *</label>
+                                <InputSelect id="holiday-type" class="form-select" @bind-Value="_formModel.IsFullDay" aria-required="true">
+                                    <option value="true">Día completo</option>
+                                    <option value="false">Parcial (con horario)</option>
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="holiday-start" class="form-label fw-semibold">Hora Inicio</label>
+                                <InputText id="holiday-start" class="form-control" @bind-Value="_formModel.StartTimeStr" placeholder="08:00" aria-describedby="start-help" />
+                                <div id="start-help" class="form-text">Solo si es parcial, formato HH:mm</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="holiday-end" class="form-label fw-semibold">Hora Fin</label>
+                                <InputText id="holiday-end" class="form-control" @bind-Value="_formModel.EndTimeStr" placeholder="14:00" aria-describedby="end-help" />
+                                <div id="end-help" class="form-text">Solo si es parcial, formato HH:mm</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Recurrente</label>
+                                <div class="form-check form-switch mt-2">
+                                    <InputCheckbox id="holiday-recurring" class="form-check-input" @bind-Value="_formModel.IsRecurring" />
+                                    <label class="form-check-label fw-semibold" for="holiday-recurring">Se repite cada año</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer mt-4">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">@(_editingHoliday == null ? "Crear Festivo" : "Guardar Cambios")</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ClinicHoliday>? _holidays;
+    private List<ClinicHoliday>? _filteredHolidays;
+    private List<Clinic> _clinics = new();
+    private List<Clinic> _availableClinics = new();
+    private bool _isLoading = true;
+    private string? _statusMessage;
+    private Guid? _selectedClinicId;
+    private string _selectedType = string.Empty;
+    private DateTime? _dateFrom;
+    private DateTime? _dateTo;
+
+    // Modal
+    private bool _showModal = false;
+    private ClinicHoliday? _editingHoliday;
+    private HolidayFormModel _formModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clinics = await DbContext.Clinics.Where(c => c.IsActive).OrderBy(c => c.Name).ToListAsync();
+        _availableClinics = _clinics;
+        await LoadHolidaysAsync();
+    }
+
+    private async Task LoadHolidaysAsync()
+    {
+        _isLoading = true;
+        _holidays = await DbContext.ClinicHolidays
+            .Include(h => h.Clinic)
+            .OrderByDescending(h => h.Date)
+            .ToListAsync();
+
+        FilterHolidays();
+        _isLoading = false;
+    }
+
+    private void FilterHolidays()
+    {
+        if (_holidays == null) return;
+
+        var query = _holidays.AsQueryable();
+
+        if (_selectedClinicId.HasValue)
+            query = query.Where(h => h.ClinicId == _selectedClinicId);
+
+        if (!string.IsNullOrEmpty(_selectedType))
+        {
+            query = _selectedType switch
+            {
+                "full" => query.Where(h => h.IsFullDay),
+                "partial" => query.Where(h => !h.IsFullDay),
+                "recurring" => query.Where(h => h.IsRecurring),
+                _ => query
+            };
+        }
+
+        if (_dateFrom.HasValue)
+            query = query.Where(h => h.Date.Date >= _dateFrom.Value.Date);
+
+        if (_dateTo.HasValue)
+            query = query.Where(h => h.Date.Date <= _dateTo.Value.Date);
+
+        _filteredHolidays = query.ToList();
+    }
+
+    private static string GetTypeLabel(ClinicHoliday h) =>
+        h.IsFullDay ? "Día completo" : (h.IsRecurring ? "Recurrente" : "Parcial");
+
+    private static string GetTypeBadgeClass(ClinicHoliday h) =>
+        h.IsFullDay ? "bg-primary" : (h.IsRecurring ? "bg-warning text-dark" : "bg-info");
+
+    private void OnSelectedClinicChanged(ChangeEventArgs e)
+    {
+        _selectedClinicId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
+        FilterHolidays();
+    }
+
+    private void OnSelectedTypeChanged(ChangeEventArgs e)
+    {
+        _selectedType = e.Value?.ToString() ?? "";
+        FilterHolidays();
+    }
+
+    private void OpenModal(ClinicHoliday? holiday)
+    {
+        _editingHoliday = holiday;
+        if (holiday == null)
+        {
+            _formModel = new HolidayFormModel
+            {
+                Date = DateTime.UtcNow.Date,
+                IsFullDay = true,
+                IsRecurring = false
+            };
+        }
+        else
+        {
+            _formModel = new HolidayFormModel
+            {
+                Id = holiday.Id,
+                ClinicId = holiday.ClinicId,
+                Name = holiday.Name,
+                Date = holiday.Date,
+                IsFullDay = holiday.IsFullDay,
+                StartTimeStr = holiday.StartTime?.ToString("HH:mm"),
+                EndTimeStr = holiday.EndTime?.ToString("HH:mm"),
+                IsRecurring = holiday.IsRecurring
+            };
+        }
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showModal = false;
+        _editingHoliday = null;
+        _formModel = new HolidayFormModel
+        {
+            Date = DateTime.UtcNow.Date,
+            IsFullDay = true,
+            IsRecurring = false
+        };
+    }
+
+    private async Task SaveHoliday()
+    {
+        try
+        {
+            TimeOnly? startTime = null;
+            TimeOnly? endTime = null;
+            
+            if (!_formModel.IsFullDay)
+            {
+                if (string.IsNullOrWhiteSpace(_formModel.StartTimeStr) || string.IsNullOrWhiteSpace(_formModel.EndTimeStr))
+                {
+                    _statusMessage = "Para festivos parciales, hora inicio y fin son obligatorias.";
+                    return;
+                }
+                
+                if (!TimeOnly.TryParse(_formModel.StartTimeStr, out var st) || !TimeOnly.TryParse(_formModel.EndTimeStr, out var et))
+                {
+                    _statusMessage = "Formato de hora inválido (use HH:mm).";
+                    return;
+                }
+                startTime = st;
+                endTime = et;
+            }
+
+            if (_editingHoliday == null)
+            {
+                // Create
+                var holiday = new ClinicHoliday
+                {
+                    Id = Guid.NewGuid(),
+                    ClinicId = _formModel.ClinicId.Value,
+                    Name = _formModel.Name,
+                    Date = _formModel.Date,
+                    IsFullDay = _formModel.IsFullDay,
+                    StartTime = startTime,
+                    EndTime = endTime,
+                    IsRecurring = _formModel.IsRecurring,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                DbContext.ClinicHolidays.Add(holiday);
+                await DbContext.SaveChangesAsync();
+                _statusMessage = $"Festivo '{holiday.Name}' creado para {holiday.Clinic?.Name}.";
+            }
+            else
+            {
+                // Update
+                _editingHoliday.Name = _formModel.Name;
+                _editingHoliday.Date = _formModel.Date;
+                _editingHoliday.IsFullDay = _formModel.IsFullDay;
+                _editingHoliday.StartTime = startTime;
+                _editingHoliday.EndTime = endTime;
+                _editingHoliday.IsRecurring = _formModel.IsRecurring;
+
+                await DbContext.SaveChangesAsync();
+                _statusMessage = $"Festivo '{_editingHoliday.Name}' actualizado.";
+            }
+
+            CloseModal();
+            await LoadHolidaysAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteHoliday(ClinicHoliday holiday)
+    {
+        try
+        {
+            DbContext.ClinicHolidays.Remove(holiday);
+            await DbContext.SaveChangesAsync();
+            _statusMessage = "Festivo eliminado.";
+            await LoadHolidaysAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private class HolidayFormModel
+    {
+        public Guid Id { get; set; }
+
+        [Required(ErrorMessage = "La clínica es obligatoria")]
+        public Guid? ClinicId { get; set; }
+
+        [Required(ErrorMessage = "El nombre es obligatorio")]
+        [MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "La fecha es obligatoria")]
+        public DateTime Date { get; set; } = DateTime.UtcNow.Date;
+
+        public bool IsFullDay { get; set; } = true;
+
+        public string? StartTimeStr { get; set; }
+        public string? EndTimeStr { get; set; }
+
+        public bool IsRecurring { get; set; } = false;
+    }
+}

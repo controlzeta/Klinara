@@ -1,0 +1,619 @@
+@page "/admin/schedules"
+@layout AdminLayout
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using System.ComponentModel.DataAnnotations
+@using Klinara.Web.Data
+@using Klinara.Web.Services
+@using Klinara.Web.Authorization
+@attribute [Authorize(Policy = "CanManageSchedules")]
+@rendermode InteractiveServer
+@inject ApplicationDbContext DbContext
+@inject IScheduleService ScheduleService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Horarios - Administración Global</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-primary mb-1">Gestión de Horarios Médicos</h2>
+            <p class="text-muted mb-0">Administración global de horarios de doctores por clínica</p>
+        </div>
+        <button class="btn btn-primary" @onclick="() => OpenModal(null)" aria-label="Crear nuevo horario">
+            <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Nuevo Horario
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
+            @_statusMessage
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
+        </div>
+    }
+
+    <!-- Filtros -->
+    <div class="card p-3 mb-4 shadow-sm bg-light border-0">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="filter-clinic" class="form-label fw-bold small text-muted">Clínica</label>
+                <select id="filter-clinic" class="form-select" value="@_selectedClinicId" @onchange="OnSelectedClinicChanged">
+                    <option value="">Todas las clínicas</option>
+                    @foreach (var c in _clinics)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-doctor" class="form-label fw-bold small text-muted">Doctor</label>
+                <select id="filter-doctor" class="form-select" value="@_selectedDoctorId" @onchange="OnSelectedDoctorChanged">
+                    <option value="">Todos los doctores</option>
+                    @foreach (var d in _doctors)
+                    {
+                        <option value="@d.Id">@d.UserName (@(d.Clinic?.Name ?? "Plataforma"))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-day" class="form-label fw-bold small text-muted">Día de la semana</label>
+                <select id="filter-day" class="form-select" value="@_selectedDayOfWeek" @onchange="OnSelectedDayChanged">
+                    <option value="">Todos los días</option>
+                    <option value="0">Domingo</option>
+                    <option value="1">Lunes</option>
+                    <option value="2">Martes</option>
+                    <option value="3">Miércoles</option>
+                    <option value="4">Jueves</option>
+                    <option value="5">Viernes</option>
+                    <option value="6">Sábado</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-active" class="form-label fw-bold small text-muted">Estado</label>
+                <select id="filter-active" class="form-select" value="@_selectedActive" @onchange="OnSelectedActiveChanged">
+                    <option value="">Todos</option>
+                    <option value="true">Activos</option>
+                    <option value="false">Inactivos</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando horarios">
+                <span class="visually-hidden">Cargando horarios...</span>
+            </div>
+            <p class="mt-2 text-muted">Cargando horarios...</p>
+        </div>
+    }
+    else if (_filteredSchedules == null || !_filteredSchedules.Any())
+    {
+        <div class="card p-5 text-center shadow-sm">
+            <i class="bi bi-calendar-week display-4 text-muted mb-3" aria-hidden="true"></i>
+            <h5>No hay horarios configurados</h5>
+            <p class="text-muted">Crea el primer horario para un doctor.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" role="grid">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Doctor</th>
+                            <th scope="col">Clínica</th>
+                            <th scope="col">Día</th>
+                            <th scope="col">Horario</th>
+                            <th scope="col">Comida</th>
+                            <th scope="col">Duración Slot</th>
+                            <th scope="col">Vigencia</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in _filteredSchedules)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@s.Doctor?.UserName</div>
+                                    <small class="text-muted">@s.Doctor?.Email</small>
+                                </td>
+                                <td>
+                                    @if (s.Clinic != null)
+                                    {
+                                        <span class="badge bg-light text-dark border" aria-label="Clínica: @s.Clinic.Name">@s.Clinic.Name</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border" aria-label="Día: @GetDayName(s.DayOfWeek)">@GetDayName(s.DayOfWeek)</span>
+                                </td>
+                                <td>@s.StartTime.ToString("HH:mm") - @s.EndTime.ToString("HH:mm")</td>
+                                <td>
+                                    @if (s.LunchStart.HasValue && s.LunchEnd.HasValue)
+                                    {
+                                        var lunchStartStr = s.LunchStart.Value.ToString("HH:mm");
+                                        var lunchEndStr = s.LunchEnd.Value.ToString("HH:mm");
+                                        <span class="badge bg-info text-dark" aria-label="Comida: @lunchStartStr - @lunchEndStr">@lunchStartStr - @lunchEndStr</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Sin intervalo</span>
+                                    }
+                                </td>
+                                <td>@s.SlotDurationMinutes min</td>
+                                <td>
+                                    <small>
+                                        Desde: @s.EffectiveFrom.ToString("dd/MM/yyyy")<br />
+                                        @(s.EffectiveTo.HasValue ? $"Hasta: {s.EffectiveTo.Value:dd/MM/yyyy}" : "Indefinido")
+                                    </small>
+                                </td>
+                                <td>
+                                    <span class="badge @(s.IsActive ? "bg-success" : "bg-danger")" aria-label="Estado: @(s.IsActive ? "Activo" : "Inactivo")">
+                                        @(s.IsActive ? "Activo" : "Inactivo")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de horario">
+                                        <button class="btn btn-outline-primary" @onclick="() => OpenModal(s)" aria-label="Editar horario de @s.Doctor?.UserName">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Editar</span>
+                                        </button>
+                                        <button class="btn @(s.IsActive ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => ToggleActive(s)" aria-label="@(s.IsActive ? "Desactivar" : "Activar") horario de @s.Doctor?.UserName">
+                                            @if (s.IsActive)
+                                            {
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Desactivar</span>
+                                            }
+                                            else
+                                            {
+                                                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Activar</span>
+                                            }
+                                        </button>
+                                        <button class="btn btn-outline-danger" @onclick="() => DeleteSchedule(s)" aria-label="Eliminar horario de @s.Doctor?.UserName">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Eliminar</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal Editar Horario -->
+@if (_showModal)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-schedule-title">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modal-schedule-title" class="modal-title fw-bold">@(_editingSchedule == null ? "Nuevo Horario" : "Editar Horario")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Cerrar modal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="_formModel" OnValidSubmit="SaveSchedule">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" role="alert" aria-live="polite" />
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="schedule-clinic" class="form-label fw-semibold">Clínica *</label>
+                                <InputSelect id="schedule-clinic" class="form-select" @bind-Value="_formModel.ClinicId" aria-required="true">
+                                    <option value="">Seleccione clínica</option>
+                                    @foreach (var c in _availableClinics)
+                                    {
+                                        <option value="@c.Id">@c.Name</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="schedule-doctor" class="form-label fw-semibold">Doctor *</label>
+                                <InputSelect id="schedule-doctor" class="form-select" @bind-Value="_formModel.DoctorId" aria-required="true">
+                                    <option value="">Seleccione doctor</option>
+                                    @foreach (var d in _availableDoctors)
+                                    {
+                                        <option value="@d.Id">@d.UserName (@(d.Clinic?.Name ?? "Plataforma"))</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule-day" class="form-label fw-semibold">Día de la semana *</label>
+                                <InputSelect id="schedule-day" class="form-select" @bind-Value="_formModel.DayOfWeekInt" aria-required="true">
+                                    <option value="0">Domingo</option>
+                                    <option value="1">Lunes</option>
+                                    <option value="2">Martes</option>
+                                    <option value="3">Miércoles</option>
+                                    <option value="4">Jueves</option>
+                                    <option value="5">Viernes</option>
+                                    <option value="6">Sábado</option>
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule-start" class="form-label fw-semibold">Hora Inicio *</label>
+                                <InputText id="schedule-start" class="form-control" @bind-Value="_formModel.StartTimeStr" placeholder="08:00" aria-required="true" aria-describedby="start-help" />
+                                <div id="start-help" class="form-text">Formato HH:mm (24h)</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule-end" class="form-label fw-semibold">Hora Fin *</label>
+                                <InputText id="schedule-end" class="form-control" @bind-Value="_formModel.EndTimeStr" placeholder="18:00" aria-required="true" aria-describedby="end-help" />
+                                <div id="end-help" class="form-text">Formato HH:mm (24h)</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule-lunch-start" class="form-label fw-semibold">Comida Inicio</label>
+                                <InputText id="schedule-lunch-start" class="form-control" @bind-Value="_formModel.LunchStartStr" placeholder="14:00" aria-describedby="lunch-start-help" />
+                                <div id="lunch-start-help" class="form-text">Opcional, formato HH:mm</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule-lunch-end" class="form-label fw-semibold">Comida Fin</label>
+                                <InputText id="schedule-lunch-end" class="form-control" @bind-Value="_formModel.LunchEndStr" placeholder="15:00" aria-describedby="lunch-end-help" />
+                                <div id="lunch-end-help" class="form-text">Opcional, formato HH:mm</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="schedule-slot" class="form-label fw-semibold">Duración Slot (min) *</label>
+                                <InputNumber id="schedule-slot" class="form-control" @bind-Value="_formModel.SlotDurationMinutes" min="15" max="120" step="15" aria-required="true" aria-describedby="slot-help" />
+                                <div id="slot-help" class="form-text">Entre 15 y 120 minutos</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="schedule-from" class="form-label fw-semibold">Vigencia Desde *</label>
+                                <InputDate id="schedule-from" class="form-control" @bind-Value="_formModel.EffectiveFrom" aria-required="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="schedule-to" class="form-label fw-semibold">Vigencia Hasta</label>
+                                <InputDate id="schedule-to" class="form-control" @bind-Value="_formModel.EffectiveTo" aria-describedby="to-help" />
+                                <div id="to-help" class="form-text">Opcional, indefinido si vacío</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Estado</label>
+                                <div class="form-check form-switch mt-2">
+                                    <InputCheckbox id="schedule-active" class="form-check-input" @bind-Value="_formModel.IsActive" />
+                                    <label class="form-check-label fw-semibold" for="schedule-active">Activo</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer mt-4">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">@(_editingSchedule == null ? "Crear Horario" : "Guardar Cambios")</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<DoctorSchedule>? _schedules;
+    private List<DoctorSchedule>? _filteredSchedules;
+    private List<Clinic> _clinics = new();
+    private List<ApplicationUser> _doctors = new();
+    private List<Clinic> _availableClinics = new();
+    private List<ApplicationUser> _availableDoctors = new();
+    private bool _isLoading = true;
+    private string? _statusMessage;
+    private Guid? _selectedClinicId;
+    private Guid? _selectedDoctorId;
+    private int? _selectedDayOfWeek;
+    private bool? _selectedActive;
+
+    // Modal
+    private bool _showModal = false;
+    private DoctorSchedule? _editingSchedule;
+    private ScheduleFormModel _formModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clinics = await DbContext.Clinics.Where(c => c.IsActive).OrderBy(c => c.Name).ToListAsync();
+        _availableClinics = _clinics;
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+
+        // Cargar doctores con rol Doctor
+        var doctorRole = await DbContext.Roles.FirstOrDefaultAsync(r => r.Name == KlinaraRoles.Doctor);
+        if (doctorRole != null)
+        {
+            var doctorIds = await DbContext.UserRoles
+                .Where(ur => ur.RoleId == doctorRole.Id)
+                .Select(ur => ur.UserId)
+                .ToListAsync();
+
+            _doctors = await DbContext.Users
+                .Where(u => doctorIds.Contains(u.Id))
+                .Include(u => u.Clinic)
+                .OrderBy(u => u.UserName)
+                .ToListAsync();
+        }
+        _availableDoctors = _doctors;
+
+        // Cargar horarios con relaciones
+        _schedules = await DbContext.DoctorSchedules
+            .Include(s => s.Doctor)
+            .Include(s => s.Clinic)
+            .OrderBy(s => s.Clinic!.Name)
+            .ThenBy(s => s.Doctor!.UserName)
+            .ThenBy(s => s.DayOfWeek)
+            .ThenBy(s => s.StartTime)
+            .ToListAsync();
+
+        FilterSchedules();
+        _isLoading = false;
+    }
+
+    private void FilterSchedules()
+    {
+        if (_schedules == null) return;
+
+        var query = _schedules.AsQueryable();
+
+        if (_selectedClinicId.HasValue)
+            query = query.Where(s => s.ClinicId == _selectedClinicId);
+
+        if (_selectedDoctorId.HasValue)
+            query = query.Where(s => s.DoctorId == _selectedDoctorId);
+
+        if (_selectedDayOfWeek.HasValue)
+            query = query.Where(s => (int)s.DayOfWeek == _selectedDayOfWeek.Value);
+
+        if (_selectedActive.HasValue)
+            query = query.Where(s => s.IsActive == _selectedActive.Value);
+
+        _filteredSchedules = query.ToList();
+    }
+
+    private static string GetDayName(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Sunday => "Domingo",
+        DayOfWeek.Monday => "Lunes",
+        DayOfWeek.Tuesday => "Martes",
+        DayOfWeek.Wednesday => "Miércoles",
+        DayOfWeek.Thursday => "Jueves",
+        DayOfWeek.Friday => "Viernes",
+        DayOfWeek.Saturday => "Sábado",
+        _ => day.ToString()
+    };
+
+    private void OnSelectedClinicChanged(ChangeEventArgs e)
+    {
+        _selectedClinicId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
+        FilterSchedules();
+    }
+
+    private void OnSelectedDoctorChanged(ChangeEventArgs e)
+    {
+        _selectedDoctorId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
+        FilterSchedules();
+    }
+
+    private void OnSelectedDayChanged(ChangeEventArgs e)
+    {
+        _selectedDayOfWeek = int.TryParse(e.Value?.ToString(), out var d) ? d : (int?)null;
+        FilterSchedules();
+    }
+
+    private void OnSelectedActiveChanged(ChangeEventArgs e)
+    {
+        _selectedActive = bool.TryParse(e.Value?.ToString(), out var b) ? b : (bool?)null;
+        FilterSchedules();
+    }
+
+    private void OpenModal(DoctorSchedule? schedule)
+    {
+        _editingSchedule = schedule;
+        if (schedule == null)
+        {
+            _formModel = new ScheduleFormModel
+            {
+                DayOfWeekInt = 1,
+                StartTimeStr = "08:00",
+                EndTimeStr = "18:00",
+                SlotDurationMinutes = 30,
+                EffectiveFrom = DateTime.UtcNow.Date,
+                IsActive = true
+            };
+        }
+        else
+        {
+            _formModel = new ScheduleFormModel
+            {
+                Id = schedule.Id,
+                ClinicId = schedule.ClinicId,
+                DoctorId = schedule.DoctorId,
+                DayOfWeekInt = (int)schedule.DayOfWeek,
+                StartTimeStr = schedule.StartTime.ToString("HH:mm"),
+                EndTimeStr = schedule.EndTime.ToString("HH:mm"),
+                LunchStartStr = schedule.LunchStart?.ToString("HH:mm"),
+                LunchEndStr = schedule.LunchEnd?.ToString("HH:mm"),
+                SlotDurationMinutes = schedule.SlotDurationMinutes,
+                EffectiveFrom = schedule.EffectiveFrom,
+                EffectiveTo = schedule.EffectiveTo,
+                IsActive = schedule.IsActive
+            };
+        }
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showModal = false;
+        _editingSchedule = null;
+        _formModel = new ScheduleFormModel
+        {
+            DayOfWeekInt = 1,
+            StartTimeStr = "08:00",
+            EndTimeStr = "18:00",
+            SlotDurationMinutes = 30,
+            EffectiveFrom = DateTime.UtcNow.Date,
+            IsActive = true
+        };
+    }
+
+    private async Task SaveSchedule()
+    {
+        try
+        {
+            // Validar que el doctor pertenece a la clínica seleccionada
+            var doctor = await DbContext.Users.FindAsync(_formModel.DoctorId);
+            if (doctor == null || doctor.ClinicId != _formModel.ClinicId)
+            {
+                _statusMessage = "El doctor no pertenece a la clínica seleccionada.";
+                return;
+            }
+
+            // Parse TimeOnly strings
+            if (!TimeOnly.TryParse(_formModel.StartTimeStr, out var startTime) ||
+                !TimeOnly.TryParse(_formModel.EndTimeStr, out var endTime))
+            {
+                _statusMessage = "Formato de hora inválido (use HH:mm).";
+                return;
+            }
+
+            TimeOnly? lunchStart = null;
+            TimeOnly? lunchEnd = null;
+            if (!string.IsNullOrWhiteSpace(_formModel.LunchStartStr))
+            {
+                if (!TimeOnly.TryParse(_formModel.LunchStartStr, out var ls))
+                {
+                    _statusMessage = "Formato de hora de comida inicio inválido.";
+                    return;
+                }
+                lunchStart = ls;
+            }
+            if (!string.IsNullOrWhiteSpace(_formModel.LunchEndStr))
+            {
+                if (!TimeOnly.TryParse(_formModel.LunchEndStr, out var le))
+                {
+                    _statusMessage = "Formato de hora de comida fin inválido.";
+                    return;
+                }
+                lunchEnd = le;
+            }
+
+            if (_editingSchedule == null)
+            {
+                // Create
+                var schedule = new DoctorSchedule
+                {
+                    Id = Guid.NewGuid(),
+                    ClinicId = _formModel.ClinicId.Value,
+                    DoctorId = _formModel.DoctorId.Value,
+                    DayOfWeek = (DayOfWeek)_formModel.DayOfWeekInt,
+                    StartTime = startTime,
+                    EndTime = endTime,
+                    LunchStart = lunchStart,
+                    LunchEnd = lunchEnd,
+                    SlotDurationMinutes = _formModel.SlotDurationMinutes,
+                    IsActive = _formModel.IsActive,
+                    EffectiveFrom = _formModel.EffectiveFrom.Date,
+                    EffectiveTo = _formModel.EffectiveTo?.Date,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                DbContext.DoctorSchedules.Add(schedule);
+                await DbContext.SaveChangesAsync();
+                _statusMessage = $"Horario creado para {doctor.UserName}.";
+            }
+            else
+            {
+                // Update
+                _editingSchedule.DayOfWeek = (DayOfWeek)_formModel.DayOfWeekInt;
+                _editingSchedule.StartTime = startTime;
+                _editingSchedule.EndTime = endTime;
+                _editingSchedule.LunchStart = lunchStart;
+                _editingSchedule.LunchEnd = lunchEnd;
+                _editingSchedule.SlotDurationMinutes = _formModel.SlotDurationMinutes;
+                _editingSchedule.EffectiveFrom = _formModel.EffectiveFrom.Date;
+                _editingSchedule.EffectiveTo = _formModel.EffectiveTo?.Date;
+                _editingSchedule.IsActive = _formModel.IsActive;
+                _editingSchedule.UpdatedAt = DateTime.UtcNow;
+
+                await DbContext.SaveChangesAsync();
+                _statusMessage = $"Horario actualizado para {doctor.UserName}.";
+            }
+
+            CloseModal();
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private async Task ToggleActive(DoctorSchedule schedule)
+    {
+        try
+        {
+            schedule.IsActive = !schedule.IsActive;
+            schedule.UpdatedAt = DateTime.UtcNow;
+            await DbContext.SaveChangesAsync();
+            _statusMessage = $"Horario {(schedule.IsActive ? "activado" : "desactivado")}.";
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteSchedule(DoctorSchedule schedule)
+    {
+        try
+        {
+            DbContext.DoctorSchedules.Remove(schedule);
+            await DbContext.SaveChangesAsync();
+            _statusMessage = "Horario eliminado.";
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private class ScheduleFormModel
+    {
+        public Guid Id { get; set; }
+
+        [Required(ErrorMessage = "La clínica es obligatoria")]
+        public Guid? ClinicId { get; set; }
+
+        [Required(ErrorMessage = "El doctor es obligatorio")]
+        public Guid? DoctorId { get; set; }
+
+        [Required(ErrorMessage = "El día es obligatorio")]
+        [Range(0, 6, ErrorMessage = "Día inválido")]
+        public int DayOfWeekInt { get; set; } = 1;
+
+        [Required(ErrorMessage = "La hora de inicio es obligatoria")]
+        public string StartTimeStr { get; set; } = "08:00";
+
+        [Required(ErrorMessage = "La hora de fin es obligatoria")]
+        public string EndTimeStr { get; set; } = "18:00";
+
+        public string? LunchStartStr { get; set; }
+        public string? LunchEndStr { get; set; }
+
+        [Required(ErrorMessage = "La duración del slot es obligatoria")]
+        [Range(15, 120, ErrorMessage = "Entre 15 y 120 minutos")]
+        public int SlotDurationMinutes { get; set; } = 30;
+
+        [Required(ErrorMessage = "La fecha de inicio es obligatoria")]
+        public DateTime EffectiveFrom { get; set; } = DateTime.UtcNow.Date;
+
+        public DateTime? EffectiveTo { get; set; }
+
+        public bool IsActive { get; set; } = true;
+    }
+}

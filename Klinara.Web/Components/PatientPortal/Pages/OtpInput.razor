@@ -1,15 +1,15 @@
 @using Klinara.Web
 @using Klinara.Web.Services
 
-<div class="otp-input-card p-3 border rounded shadow-sm">
-    <h5 class="fw-bold mb-3 text-center">Código de verificación</h5>
+<div class="otp-input-card p-3 border rounded shadow-sm" role="region" aria-labelledby="otp-title">
+    <h5 id="otp-title" class="fw-bold mb-3 text-center">Código de verificación</h5>
 
     @if (!string.IsNullOrEmpty(_errorMessage))
     {
-        <div class="alert alert-danger py-2 small">@_errorMessage</div>
+        <div class="alert alert-danger py-2 small" role="alert" aria-live="assertive">@_errorMessage</div>
     }
 
-    <div class="d-flex justify-content-center gap-2 mb-3">
+    <div class="d-flex justify-content-center gap-2 mb-3" role="group" aria-label="Código de 6 dígitos">
         @for (int i = 0; i < 6; i++)
         {
             var idx = i;
@@ -19,15 +19,19 @@
                    style="width: 45px; height: 50px;"
                    inputmode="numeric"
                    value="@_otpBoxes[idx]"
-                   @oninput="(e) => HandleInput(idx, e)" />
+                   @oninput="(e) => HandleInput(idx, e)"
+                   aria-label="Dígito @(idx + 1) de 6"
+                   autocomplete="one-time-code"
+                   aria-describedby="otp-help" />
         }
     </div>
+    <div id="otp-help" class="visually-hidden">Ingresa el código de 6 dígitos recibido por correo</div>
 
     <div class="otp-footer">
-        <button class="btn btn-primary w-100" @onclick="VerifyCode" disabled="@(!CanVerify || _sending)">
+        <button class="btn btn-primary w-100" @onclick="VerifyCode" disabled="@(!CanVerify || _sending)" aria-busy="@_sending">
             @if (_sending)
             {
-                <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                 <span>Verificando...</span>
             }
             else

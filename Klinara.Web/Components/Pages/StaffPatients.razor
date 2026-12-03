@@ -15,30 +15,32 @@
             <h2 class="fw-bold text-primary mb-1">Directorio de Pacientes</h2>
             <p class="text-muted mb-0">Gestión de pacientes, saldos y estado de bloqueo</p>
         </div>
-        <button class="btn btn-primary" @onclick="() => _showNewModal = true">
-            <i class="bi bi-person-plus me-1"></i> Alta de Paciente
+        <button class="btn btn-primary" @onclick="() => _showNewModal = true" aria-label="Dar de alta nuevo paciente">
+            <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Alta de Paciente
         </button>
     </div>
 
     @if (!string.IsNullOrEmpty(_statusMessage))
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
             @_statusMessage
-            <button type="button" class="btn-close" @onclick="() => _statusMessage = null"></button>
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
         </div>
     }
 
     @if (_isLoading)
     {
         <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status"></div>
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando pacientes">
+                <span class="visually-hidden">Cargando pacientes...</span>
+            </div>
             <p class="mt-2 text-muted">Cargando pacientes...</p>
         </div>
     }
     else if (_patients == null || !_patients.Any())
     {
         <div class="card p-5 text-center shadow-sm">
-            <i class="bi bi-people display-4 text-muted mb-3"></i>
+            <i class="bi bi-people display-4 text-muted mb-3" aria-hidden="true"></i>
             <h5>No hay pacientes registrados</h5>
             <p class="text-muted">Da de alta al primer paciente para comenzar a programar citas.</p>
         </div>
@@ -47,16 +49,16 @@
     {
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" role="grid">
                     <thead class="table-light">
                         <tr>
-                            <th>Nombre</th>
-                            <th>Contacto</th>
-                            <th>Impuntualidades</th>
-                            <th>No-Shows</th>
-                            <th>Saldo Real</th>
-                            <th>Estado</th>
-                            <th class="text-end">Acciones</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Contacto</th>
+                            <th scope="col">Impuntualidades</th>
+                            <th scope="col">No-Shows</th>
+                            <th scope="col">Saldo Real</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -74,15 +76,15 @@
                                     <small class="text-muted">@(p.Phone ?? "Sin teléfono")</small>
                                 </td>
                                 <td>
-                                    <span class="badge @(p.LateCancellationCount >= 3 ? "bg-danger" : "bg-light text-dark border")">
+                                    <span class="badge @(p.LateCancellationCount >= 3 ? "bg-danger" : "bg-light text-dark border")" aria-label="Impuntualidades: @p.LateCancellationCount de 3">
                                         @p.LateCancellationCount / 3
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="badge bg-light text-dark border">@p.NoShowCount</span>
+                                    <span class="badge bg-light text-dark border" aria-label="No-Shows: @p.NoShowCount">@p.NoShowCount</span>
                                 </td>
                                 <td>
-                                    <span class="fw-semibold @(balance > 0 ? "text-danger" : "text-success")">
+                                    <span class="fw-semibold @(balance > 0 ? "text-danger" : "text-success")" aria-label="Saldo real: @balance.ToString("N2")">
                                         $@balance.ToString("N2")
                                     </span>
                                     <br />
@@ -91,23 +93,25 @@
                                 <td>
                                     @if (p.IsBlocked)
                                     {
-                                        <span class="badge bg-danger">Bloqueado</span>
+                                        <span class="badge bg-danger" aria-label="Estado: Bloqueado">Bloqueado</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-success">Activo</span>
+                                        <span class="badge bg-success" aria-label="Estado: Activo">Activo</span>
                                     }
                                 </td>
                                 <td class="text-end">
-                                    @if (p.IsBlocked)
-                                    {
-                                        <button class="btn btn-sm btn-outline-warning me-1" @onclick="() => UnblockPatient(p)">
-                                            <i class="bi bi-unlock"></i> Desbloquear
-                                        </button>
-                                    }
-                                    <a class="btn btn-sm btn-outline-primary" href="/staff/payments?patientId=@p.Id">
-                                        <i class="bi bi-cash-stack"></i> Pagos
-                                    </a>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de paciente">
+                                        @if (p.IsBlocked)
+                                        {
+                                            <button class="btn btn-outline-warning" @onclick="() => UnblockPatient(p)" aria-label="Desbloquear paciente @p.FullName">
+                                                <i class="bi bi-unlock" aria-hidden="true"></i> Desbloquear
+                                            </button>
+                                        }
+                                        <a class="btn btn-outline-primary" href="/staff/payments?patientId=@p.Id" aria-label="Ver pagos de @p.FullName">
+                                            <i class="bi bi-cash-stack" aria-hidden="true"></i> Pagos
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -120,29 +124,33 @@
 
 @if (_showNewModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-new-patient-title">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Alta de Nuevo Paciente</h5>
-                    <button type="button" class="btn-close" @onclick="() => _showNewModal = false"></button>
+                    <h5 id="modal-new-patient-title" class="modal-title fw-bold">Alta de Nuevo Paciente</h5>
+                    <button type="button" class="btn-close" @onclick="() => _showNewModal = false" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Nombre Completo *</label>
-                        <input type="text" class="form-control" @bind="_newPatient.FullName" placeholder="Ej. Ana Gómez" />
+                        <label for="patient-name" class="form-label fw-semibold">Nombre Completo *</label>
+                        <input id="patient-name" type="text" class="form-control" @bind="_newPatient.FullName" placeholder="Ej. Ana Gómez" aria-required="true" aria-describedby="name-help" />
+                        <div id="name-help" class="form-text">Nombre completo del paciente</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Correo Electrónico</label>
-                        <input type="email" class="form-control" @bind="_newPatient.Email" placeholder="correo@ejemplo.com" />
+                        <label for="patient-email" class="form-label fw-semibold">Correo Electrónico</label>
+                        <input id="patient-email" type="email" class="form-control" @bind="_newPatient.Email" placeholder="correo@ejemplo.com" aria-describedby="email-help" />
+                        <div id="email-help" class="form-text">Opcional, para notificaciones</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Teléfono</label>
-                        <input type="text" class="form-control" @bind="_newPatient.Phone" placeholder="555-123-4567" />
+                        <label for="patient-phone" class="form-label fw-semibold">Teléfono</label>
+                        <input id="patient-phone" type="text" class="form-control" @bind="_newPatient.Phone" placeholder="555-123-4567" aria-describedby="phone-help" />
+                        <div id="phone-help" class="form-text">Opcional, con código de país</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Saldo Inicial / Total Adeudado ($)</label>
-                        <input type="number" step="0.01" class="form-control" @bind="_newPatient.TotalDue" />
+                        <label for="patient-due" class="form-label fw-semibold">Saldo Inicial / Total Adeudado ($)</label>
+                        <input id="patient-due" type="number" step="0.01" class="form-control" @bind="_newPatient.TotalDue" aria-describedby="due-help" />
+                        <div id="due-help" class="form-text">Monto total adeudado inicial</div>
                     </div>
                 </div>
                 <div class="modal-footer">

@@ -1,0 +1,69 @@
+@using Klinara.Web.Services
+
+<div class="doctor-selector mb-4" role="region" aria-labelledby="doctor-selector-title">
+    <label id="doctor-selector-title" class="form-label fw-bold">Selecciona a tu profesional:</label>
+    @if (Doctors == null || Doctors.Count == 0)
+    {
+        <div class="alert alert-warning" role="alert">
+            <span>No hay profesionales disponibles para esta clínica en este momento.</span>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3" role="radiogroup" aria-label="Lista de profesionales disponibles">
+            @foreach (var doc in Doctors)
+            {
+                var isSelected = SelectedDoctor?.DoctorId == doc.DoctorId;
+                <div class="col-12 col-md-6">
+                    <div class="card h-100 border @(isSelected ? "border-primary shadow-sm bg-light" : "")"
+                         role="radio"
+                         aria-checked="@isSelected"
+                         aria-label="@doc.DoctorName, @(doc.Specialty ?? "Especialista"), @doc.WeeklySchedule.Count días con agenda"
+                         tabindex="0"
+                         @onclick="() => OnSelectDoctor(doc)"
+                         @onkeydown="@((e) => OnKeyDown(doc, e))">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="me-3 rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
+                                 style="width: 48px; height: 48px; font-weight: bold; font-size: 1.2rem;"
+                                 aria-hidden="true">
+                                @(string.IsNullOrEmpty(doc.DoctorName) ? "D" : doc.DoctorName[0].ToString().ToUpper())
+                            </div>
+                            <div class="flex-grow-1">
+                                <h6 class="card-title mb-1">@doc.DoctorName</h6>
+                                <p class="card-text text-muted small mb-0">@(doc.Specialty ?? "Especialista")</p>
+                                <span class="badge bg-secondary" aria-label="@doc.WeeklySchedule.Count días con agenda disponible">@doc.WeeklySchedule.Count días con agenda</span>
+                            </div>
+                            @if (isSelected)
+                            {
+                                <span class="badge bg-primary text-white" aria-label="Seleccionado">Seleccionado</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public List<DoctorAvailabilityDto> Doctors { get; set; } = new List<DoctorAvailabilityDto>();
+
+    [Parameter]
+    public DoctorAvailabilityDto? SelectedDoctor { get; set; }
+
+    [Parameter]
+    public EventCallback<DoctorAvailabilityDto> SelectedDoctorChanged { get; set; }
+
+    private async Task OnSelectDoctor(DoctorAvailabilityDto doc)
+    {
+        SelectedDoctor = doc;
+        await SelectedDoctorChanged.InvokeAsync(doc);
+    }
+
+    private void OnKeyDown(DoctorAvailabilityDto doc, Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Key == " ")
+            OnSelectDoctor(doc);
+    }
+}

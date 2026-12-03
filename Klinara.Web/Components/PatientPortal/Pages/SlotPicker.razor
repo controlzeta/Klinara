@@ -1,19 +1,19 @@
 @using Klinara.Web.Data
 @using System.Globalization
 
-<div class="slot-picker-card">
-    <h5 class="fw-bold mb-3">Horarios disponibles</h5>
+<div class="slot-picker-card" role="region" aria-labelledby="slots-title">
+    <h5 id="slots-title" class="fw-bold mb-3">Horarios disponibles</h5>
 
     @if (IsLoading)
     {
-        <div class="d-flex align-items-center justify-content-center py-4">
-            <div class="spinner-border text-primary me-2" role="status"></div>
+        <div class="d-flex align-items-center justify-content-center py-4" role="status" aria-live="polite" aria-label="Buscando horarios">
+            <div class="spinner-border text-primary me-2" aria-hidden="true"></div>
             <span>Buscando horarios disponibles...</span>
         </div>
     }
     else if (AvailableSlots == null || AvailableSlots.Count == 0)
     {
-        <div class="alert alert-info">
+        <div class="alert alert-info" role="alert">
             <span>No se encontraron horarios libres en el horizonte de los próximos días para este doctor. Intenta con otro profesional o fecha.</span>
         </div>
     }
@@ -29,9 +29,9 @@
                 var culture = new CultureInfo("es-MX");
                 var dateStr = dayGroup.Key.ToString("dddd d 'de' MMMM", culture);
 
-                <div class="mb-3">
-                    <h6 class="text-uppercase text-muted fw-bold small mb-2">@dateStr</h6>
-                    <div class="d-flex flex-wrap gap-2">
+                <section class="mb-3" aria-labelledby="day-@dayGroup.Key:yyyyMMdd">
+                    <h6 id="day-@dayGroup.Key:yyyyMMdd" class="text-uppercase text-muted fw-bold small mb-2">@dateStr</h6>
+                    <div class="d-flex flex-wrap gap-2" role="group" aria-label="Horarios para @dateStr">
                         @foreach (var slot in dayGroup)
                         {
                             var isSelected = SelectedSlot?.Id == slot.Id;
@@ -40,12 +40,15 @@
                             <button type="button"
                                     class="btn btn-sm @(isSelected ? "btn-primary" : isAvailable ? "btn-outline-primary" : "btn-light text-muted disabled")"
                                     disabled="@(!isAvailable)"
-                                    @onclick="() => SelectSlot(slot)">
+                                    @onclick="() => SelectSlot(slot)"
+                                    aria-pressed="@isSelected"
+                                    aria-disabled="@(!isAvailable)"
+                                    aria-label="@(slot.StartAt.ToString("HH:mm")) - @(slot.EndAt.ToString("HH:mm")) @(isAvailable ? "Disponible" : "No disponible") @(isSelected ? ", seleccionado" : "")">
                                 @slot.StartAt.ToString("HH:mm") - @slot.EndAt.ToString("HH:mm")
                             </button>
                         }
                     </div>
-                </div>
+                </section>
             }
         </div>
     }

@@ -20,30 +20,32 @@
             <h2 class="fw-bold text-primary mb-1">Gestión de Clínicas</h2>
             <p class="text-muted mb-0">Administración global de todas las clínicas de la plataforma</p>
         </div>
-        <button class="btn btn-primary" @onclick="() => OpenModal(null)">
-            <i class="bi bi-building-add me-1"></i> Nueva Clínica
+        <button class="btn btn-primary" @onclick="() => OpenModal(null)" aria-label="Crear nueva clínica">
+            <i class="bi bi-building-add me-1" aria-hidden="true"></i> Nueva Clínica
         </button>
     </div>
 
     @if (!string.IsNullOrEmpty(_statusMessage))
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
             @_statusMessage
-            <button type="button" class="btn-close" @onclick="() => _statusMessage = null"></button>
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
         </div>
     }
 
     @if (_isLoading)
     {
         <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status"></div>
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando clínicas">
+                <span class="visually-hidden">Cargando clínicas...</span>
+            </div>
             <p class="mt-2 text-muted">Cargando clínicas...</p>
         </div>
     }
     else if (_clinics == null || !_clinics.Any())
     {
         <div class="card p-5 text-center shadow-sm">
-            <i class="bi bi-building display-4 text-muted mb-3"></i>
+            <i class="bi bi-building display-4 text-muted mb-3" aria-hidden="true"></i>
             <h5>No hay clínicas registradas</h5>
             <p class="text-muted">Crea la primera clínica para comenzar.</p>
         </div>
@@ -52,16 +54,16 @@
     {
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" role="grid">
                     <thead class="table-light">
                         <tr>
-                            <th>Nombre</th>
-                            <th>Subdominio</th>
-                            <th>Contacto</th>
-                            <th>Zona Horaria</th>
-                            <th>Estado</th>
-                            <th>Creada</th>
-                            <th class="text-end">Acciones</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Subdominio</th>
+                            <th scope="col">Contacto</th>
+                            <th scope="col">Zona Horaria</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Creada</th>
+                            <th scope="col" class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -73,28 +75,40 @@
                                     <small class="text-muted">@clinic.Description</small>
                                 </td>
                                 <td>
-                                    <span class="badge bg-light text-dark border">@clinic.Subdomain</span>
+                                    <span class="badge bg-light text-dark border" aria-label="Subdominio: @clinic.Subdomain">@clinic.Subdomain</span>
                                 </td>
                                 <td>
                                     <div>@(clinic.ContactEmail ?? "Sin email")</div>
                                     <small class="text-muted">@(clinic.Phone ?? "Sin teléfono")</small>
                                 </td>
                                 <td>
-                                    <span class="badge bg-light text-dark border">@clinic.TimeZoneId</span>
+                                    <span class="badge bg-light text-dark border" aria-label="Zona horaria: @clinic.TimeZoneId">@clinic.TimeZoneId</span>
                                 </td>
                                 <td>
-                                    <span class="badge @(clinic.IsActive ? "bg-success" : "bg-danger")">
+                                    <span class="badge @(clinic.IsActive ? "bg-success" : "bg-danger")" aria-label="Estado: @(clinic.IsActive ? "Activa" : "Inactiva")">
                                         @(clinic.IsActive ? "Activa" : "Inactiva")
                                     </span>
                                 </td>
                                 <td>@clinic.CreatedAt.ToString("dd/MM/yyyy")</td>
                                 <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenModal(clinic)">
-                                        <i class="bi bi-pencil"></i> Editar
-                                    </button>
-                                    <button class="btn btn-sm @(clinic.IsActive ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => ToggleActive(clinic)">
-                                        @(clinic.IsActive ? "<i class=\"bi bi-x-circle\"></i> Desactivar" : "<i class=\"bi bi-check-circle\"></i> Activar")
-                                    </button>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de clínica">
+                                        <button class="btn btn-outline-primary" @onclick="() => OpenModal(clinic)" aria-label="Editar clínica @clinic.Name">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Editar</span>
+                                        </button>
+                                        <button class="btn @(clinic.IsActive ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => ToggleActive(clinic)" aria-label="@(clinic.IsActive ? "Desactivar" : "Activar") clínica @clinic.Name">
+                                            @if (clinic.IsActive)
+                                            {
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Desactivar</span>
+                                            }
+                                            else
+                                            {
+                                                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Activar</span>
+                                            }
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -107,42 +121,46 @@
 
 @if (_showModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-clinic-title">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">@(_editingClinic == null ? "Nueva Clínica" : "Editar Clínica")</h5>
-                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                    <h5 id="modal-clinic-title" class="modal-title fw-bold">@(_editingClinic == null ? "Nueva Clínica" : "Editar Clínica")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <EditForm Model="_formModel" OnValidSubmit="SaveClinic">
                         <DataAnnotationsValidator />
-                        <ValidationSummary class="text-danger" />
+                        <ValidationSummary class="text-danger" role="alert" aria-live="polite" />
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Nombre *</label>
-                                <InputText class="form-control" @bind-Value="_formModel.Name" placeholder="Ej. Clínica San José" />
+                                <label for="clinic-name" class="form-label fw-semibold">Nombre *</label>
+                                <InputText id="clinic-name" class="form-control" @bind-Value="_formModel.Name" placeholder="Ej. Clínica San José" aria-required="true" aria-describedby="name-help" />
+                                <div id="name-help" class="form-text">Nombre comercial de la clínica</div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Subdominio *</label>
-                                <InputText class="form-control" @bind-Value="_formModel.Subdomain" placeholder="clinica-san-jose" />
-                                <div class="form-text">Solo minúsculas, números y guiones. Único en la plataforma.</div>
+                                <label for="clinic-subdomain" class="form-label fw-semibold">Subdominio *</label>
+                                <InputText id="clinic-subdomain" class="form-control" @bind-Value="_formModel.Subdomain" placeholder="clinica-san-jose" aria-required="true" aria-describedby="subdomain-help" />
+                                <div id="subdomain-help" class="form-text">Solo minúsculas, números y guiones. Único en la plataforma.</div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Email de Contacto</label>
-                                <InputText class="form-control" @bind-Value="_formModel.ContactEmail" placeholder="admin@clinica.com" />
+                                <label for="clinic-email" class="form-label fw-semibold">Email de Contacto</label>
+                                <InputText id="clinic-email" class="form-control" @bind-Value="_formModel.ContactEmail" placeholder="admin@clinica.com" aria-describedby="email-help" />
+                                <div id="email-help" class="form-text">Email para notificaciones y contacto</div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Teléfono</label>
-                                <InputText class="form-control" @bind-Value="_formModel.Phone" placeholder="+52 55 1234 5678" />
+                                <label for="clinic-phone" class="form-label fw-semibold">Teléfono</label>
+                                <InputText id="clinic-phone" class="form-control" @bind-Value="_formModel.Phone" placeholder="+52 55 1234 5678" aria-describedby="phone-help" />
+                                <div id="phone-help" class="form-text">Teléfono de contacto con código de país</div>
                             </div>
                             <div class="col-12">
-                                <label class="form-label fw-semibold">Dirección</label>
-                                <InputText class="form-control" @bind-Value="_formModel.Address" placeholder="Calle, número, colonia, ciudad" />
+                                <label for="clinic-address" class="form-label fw-semibold">Dirección</label>
+                                <InputText id="clinic-address" class="form-control" @bind-Value="_formModel.Address" placeholder="Calle, número, colonia, ciudad" aria-describedby="address-help" />
+                                <div id="address-help" class="form-text">Dirección física completa</div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Zona Horaria *</label>
-                                <InputSelect class="form-select" @bind-Value="_formModel.TimeZoneId">
+                                <label for="clinic-timezone" class="form-label fw-semibold">Zona Horaria *</label>
+                                <InputSelect id="clinic-timezone" class="form-select" @bind-Value="_formModel.TimeZoneId" aria-required="true">
                                     @foreach (var tz in _timeZones)
                                     {
                                         <option value="@tz.Id">@tz.DisplayName</option>
@@ -152,8 +170,8 @@
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Estado</label>
                                 <div class="form-check form-switch mt-2">
-                                    <InputCheckbox class="form-check-input" @bind-Value="_formModel.IsActive" />
-                                    <label class="form-check-label fw-semibold">Activa</label>
+                                    <InputCheckbox id="clinic-active" class="form-check-input" @bind-Value="_formModel.IsActive" />
+                                    <label class="form-check-label fw-semibold" for="clinic-active">Activa</label>
                                 </div>
                             </div>
                         </div>

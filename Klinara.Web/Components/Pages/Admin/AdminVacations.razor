@@ -1,0 +1,424 @@
+@page "/admin/vacations"
+@layout AdminLayout
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using System.ComponentModel.DataAnnotations
+@using Klinara.Web.Data
+@using Klinara.Web.Authorization
+@attribute [Authorize(Policy = "CanManageSchedules")]
+@rendermode InteractiveServer
+@inject ApplicationDbContext DbContext
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Vacaciones - Administración Global</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-primary mb-1">Vacaciones de Doctores</h2>
+            <p class="text-muted mb-0">Administración global de periodos de vacaciones por doctor y clínica</p>
+        </div>
+        <button class="btn btn-primary" @onclick="() => OpenModal(null)" aria-label="Crear nueva vacación">
+            <i class="bi bi-plane me-1" aria-hidden="true"></i> Nueva Vacación
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
+            @_statusMessage
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
+        </div>
+    }
+
+    <!-- Filtros -->
+    <div class="card p-3 mb-4 shadow-sm bg-light border-0">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="filter-clinic" class="form-label fw-bold small text-muted">Clínica</label>
+                <select id="filter-clinic" class="form-select" value="@_selectedClinicId" @onchange="OnSelectedClinicChanged">
+                    <option value="">Todas las clínicas</option>
+                    @foreach (var c in _clinics)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-doctor" class="form-label fw-bold small text-muted">Doctor</label>
+                <select id="filter-doctor" class="form-select" value="@_selectedDoctorId" @onchange="OnSelectedDoctorChanged">
+                    <option value="">Todos los doctores</option>
+                    @foreach (var d in _doctors)
+                    {
+                        <option value="@d.Id">@d.UserName (@(d.Clinic?.Name ?? "Plataforma"))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-date-from" class="form-label fw-bold small text-muted">Fecha Desde</label>
+                <input id="filter-date-from" type="date" class="form-control" @bind="_dateFrom" aria-label="Fecha desde" />
+            </div>
+            <div class="col-md-3">
+                <label for="filter-date-to" class="form-label fw-bold small text-muted">Fecha Hasta</label>
+                <input id="filter-date-to" type="date" class="form-control" @bind="_dateTo" aria-label="Fecha hasta" />
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando vacaciones">
+                <span class="visually-hidden">Cargando vacaciones...</span>
+            </div>
+            <p class="mt-2 text-muted">Cargando vacaciones...</p>
+        </div>
+    }
+    else if (_filteredVacations == null || !_filteredVacations.Any())
+    {
+        <div class="card p-5 text-center shadow-sm">
+            <i class="bi bi-umbrella display-4 text-muted mb-3" aria-hidden="true"></i>
+            <h5>No hay vacaciones registradas</h5>
+            <p class="text-muted">Registra el primer periodo de vacaciones para un doctor.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" role="grid">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Doctor</th>
+                            <th scope="col">Clínica</th>
+                            <th scope="col">Desde</th>
+                            <th scope="col">Hasta</th>
+                            <th scope="col">Días</th>
+                            <th scope="col">Motivo</th>
+                            <th scope="col">Creado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in _filteredVacations)
+                        {
+                            var days = (v.EndDate - v.StartDate).Days + 1;
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@v.Doctor?.UserName</div>
+                                    <small class="text-muted">@v.Doctor?.Email</small>
+                                </td>
+                                <td>
+                                    @if (v.Clinic != null)
+                                    {
+                                        <span class="badge bg-light text-dark border" aria-label="Clínica: @v.Clinic.Name">@v.Clinic.Name</span>
+                                    }
+                                </td>
+                                <td>@v.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td>@v.EndDate.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <span class="badge bg-info" aria-label="Duración: @days día@(days != 1 ? "s" : "")">@days día@(days != 1 ? "s" : "")</span>
+                                </td>
+                                <td>@(v.Reason ?? "—")</td>
+                                <td>@v.CreatedAt.ToString("dd/MM/yyyy")</td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de vacación">
+                                        <button class="btn btn-outline-primary" @onclick="() => OpenModal(v)" aria-label="Editar vacación de @v.Doctor?.UserName">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Editar</span>
+                                        </button>
+                                        <button class="btn btn-outline-danger" @onclick="() => DeleteVacation(v)" aria-label="Eliminar vacación de @v.Doctor?.UserName">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Eliminar</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal Editar Vacación -->
+@if (_showModal)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-vacation-title">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modal-vacation-title" class="modal-title fw-bold">@(_editingVacation == null ? "Nueva Vacación" : "Editar Vacación")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Cerrar modal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="_formModel" OnValidSubmit="SaveVacation">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" role="alert" aria-live="polite" />
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="vacation-clinic" class="form-label fw-semibold">Clínica *</label>
+                                <InputSelect id="vacation-clinic" class="form-select" @bind-Value="_formModel.ClinicId" aria-required="true">
+                                    <option value="">Seleccione clínica</option>
+                                    @foreach (var c in _availableClinics)
+                                    {
+                                        <option value="@c.Id">@c.Name</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="vacation-doctor" class="form-label fw-semibold">Doctor *</label>
+                                <InputSelect id="vacation-doctor" class="form-select" @bind-Value="_formModel.DoctorId" aria-required="true">
+                                    <option value="">Seleccione doctor</option>
+                                    @foreach (var d in _availableDoctors)
+                                    {
+                                        <option value="@d.Id">@d.UserName (@(d.Clinic?.Name ?? "Plataforma"))</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="vacation-start" class="form-label fw-semibold">Fecha Inicio *</label>
+                                <InputDate id="vacation-start" class="form-control" @bind-Value="_formModel.StartDate" aria-required="true" />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="vacation-end" class="form-label fw-semibold">Fecha Fin *</label>
+                                <InputDate id="vacation-end" class="form-control" @bind-Value="_formModel.EndDate" aria-required="true" />
+                            </div>
+                            <div class="col-12">
+                                <label for="vacation-reason" class="form-label fw-semibold">Motivo</label>
+                                <InputText id="vacation-reason" class="form-control" @bind-Value="_formModel.Reason" placeholder="Ej. Vacaciones anuales, licencia médica, capacitación..." aria-describedby="reason-help" />
+                                <div id="reason-help" class="form-text">Opcional, descripción del motivo</div>
+                            </div>
+                        </div>
+                        <div class="modal-footer mt-4">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">@(_editingVacation == null ? "Crear Vacación" : "Guardar Cambios")</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<DoctorVacation>? _vacations;
+    private List<DoctorVacation>? _filteredVacations;
+    private List<Clinic> _clinics = new();
+    private List<ApplicationUser> _doctors = new();
+    private List<Clinic> _availableClinics = new();
+    private List<ApplicationUser> _availableDoctors = new();
+    private bool _isLoading = true;
+    private string? _statusMessage;
+    private Guid? _selectedClinicId;
+    private Guid? _selectedDoctorId;
+    private DateTime? _dateFrom;
+    private DateTime? _dateTo;
+
+    // Modal
+    private bool _showModal = false;
+    private DoctorVacation? _editingVacation;
+    private VacationFormModel _formModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clinics = await DbContext.Clinics.Where(c => c.IsActive).OrderBy(c => c.Name).ToListAsync();
+        _availableClinics = _clinics;
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+
+        // Cargar doctores con rol Doctor
+        var doctorRole = await DbContext.Roles.FirstOrDefaultAsync(r => r.Name == KlinaraRoles.Doctor);
+        if (doctorRole != null)
+        {
+            var doctorIds = await DbContext.UserRoles
+                .Where(ur => ur.RoleId == doctorRole.Id)
+                .Select(ur => ur.UserId)
+                .ToListAsync();
+
+            _doctors = await DbContext.Users
+                .Where(u => doctorIds.Contains(u.Id))
+                .Include(u => u.Clinic)
+                .OrderBy(u => u.UserName)
+                .ToListAsync();
+        }
+        _availableDoctors = _doctors;
+
+        // Cargar vacaciones con relaciones
+        _vacations = await DbContext.DoctorVacations
+            .Include(v => v.Doctor)
+            .Include(v => v.Clinic)
+            .OrderByDescending(v => v.StartDate)
+            .ToListAsync();
+
+        FilterVacations();
+        _isLoading = false;
+    }
+
+    private void FilterVacations()
+    {
+        if (_vacations == null) return;
+
+        var query = _vacations.AsQueryable();
+
+        if (_selectedClinicId.HasValue)
+            query = query.Where(v => v.ClinicId == _selectedClinicId);
+
+        if (_selectedDoctorId.HasValue)
+            query = query.Where(v => v.DoctorId == _selectedDoctorId);
+
+        if (_dateFrom.HasValue)
+            query = query.Where(v => v.EndDate.Date >= _dateFrom.Value.Date);
+
+        if (_dateTo.HasValue)
+            query = query.Where(v => v.StartDate.Date <= _dateTo.Value.Date);
+
+        _filteredVacations = query.ToList();
+    }
+
+    private void OnSelectedClinicChanged(ChangeEventArgs e)
+    {
+        _selectedClinicId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
+        FilterVacations();
+    }
+
+    private void OnSelectedDoctorChanged(ChangeEventArgs e)
+    {
+        _selectedDoctorId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
+        FilterVacations();
+    }
+
+    private void OpenModal(DoctorVacation? vacation)
+    {
+        _editingVacation = vacation;
+        if (vacation == null)
+        {
+            _formModel = new VacationFormModel
+            {
+                StartDate = DateTime.UtcNow.Date,
+                EndDate = DateTime.UtcNow.Date.AddDays(7)
+            };
+        }
+        else
+        {
+            _formModel = new VacationFormModel
+            {
+                Id = vacation.Id,
+                ClinicId = vacation.ClinicId,
+                DoctorId = vacation.DoctorId,
+                StartDate = vacation.StartDate,
+                EndDate = vacation.EndDate,
+                Reason = vacation.Reason
+            };
+        }
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showModal = false;
+        _editingVacation = null;
+        _formModel = new VacationFormModel
+        {
+            StartDate = DateTime.UtcNow.Date,
+            EndDate = DateTime.UtcNow.Date.AddDays(7)
+        };
+    }
+
+    private async Task SaveVacation()
+    {
+        try
+        {
+            // Validar que el doctor pertenece a la clínica seleccionada
+            var doctor = await DbContext.Users.FindAsync(_formModel.DoctorId);
+            if (doctor == null || doctor.ClinicId != _formModel.ClinicId)
+            {
+                _statusMessage = "El doctor no pertenece a la clínica seleccionada.";
+                return;
+            }
+
+            // Validar fechas
+            if (_formModel.EndDate < _formModel.StartDate)
+            {
+                _statusMessage = "La fecha de fin debe ser posterior o igual a la fecha de inicio.";
+                return;
+            }
+
+            if (_editingVacation == null)
+            {
+                // Create
+                var vacation = new DoctorVacation
+                {
+                    Id = Guid.NewGuid(),
+                    ClinicId = _formModel.ClinicId.Value,
+                    DoctorId = _formModel.DoctorId.Value,
+                    StartDate = _formModel.StartDate,
+                    EndDate = _formModel.EndDate,
+                    Reason = _formModel.Reason,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                DbContext.DoctorVacations.Add(vacation);
+                await DbContext.SaveChangesAsync();
+                _statusMessage = $"Vacación creada para {doctor.UserName} ({vacation.StartDate:dd/MM/yyyy} - {vacation.EndDate:dd/MM/yyyy}).";
+            }
+            else
+            {
+                // Update
+                _editingVacation.StartDate = _formModel.StartDate;
+                _editingVacation.EndDate = _formModel.EndDate;
+                _editingVacation.Reason = _formModel.Reason;
+
+                await DbContext.SaveChangesAsync();
+                _statusMessage = $"Vacación actualizada para {doctor.UserName}.";
+            }
+
+            CloseModal();
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteVacation(DoctorVacation vacation)
+    {
+        try
+        {
+            DbContext.DoctorVacations.Remove(vacation);
+            await DbContext.SaveChangesAsync();
+            _statusMessage = "Vacación eliminada.";
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error: {ex.Message}";
+        }
+    }
+
+    private class VacationFormModel
+    {
+        public Guid Id { get; set; }
+
+        [Required(ErrorMessage = "La clínica es obligatoria")]
+        public Guid? ClinicId { get; set; }
+
+        [Required(ErrorMessage = "El doctor es obligatorio")]
+        public Guid? DoctorId { get; set; }
+
+        [Required(ErrorMessage = "La fecha de inicio es obligatoria")]
+        public DateTime StartDate { get; set; } = DateTime.UtcNow.Date;
+
+        [Required(ErrorMessage = "La fecha de fin es obligatoria")]
+        public DateTime EndDate { get; set; } = DateTime.UtcNow.Date.AddDays(7);
+
+        [MaxLength(500)]
+        public string? Reason { get; set; }
+    }
+}

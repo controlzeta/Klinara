@@ -6,11 +6,11 @@
 @inject PatientPortalSessionState SessionState
 @inject NavigationManager NavigationManager
 
-<div class="cancel-appointment-card card shadow-sm p-4 my-3 max-w-lg mx-auto" style="max-width: 600px;">
+<div class="cancel-appointment-card card shadow-sm p-4 my-3 max-w-lg mx-auto" style="max-width: 600px;" role="main" aria-labelledby="cancel-title">
     @if (_isLoading)
     {
-        <div class="text-center py-5">
-            <div class="spinner-border text-primary mb-3" role="status"></div>
+        <div class="text-center py-5" role="status" aria-live="polite" aria-label="Cargando cita">
+            <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
             <h5>Cargando datos de la cita...</h5>
         </div>
     }
@@ -18,16 +18,17 @@
     {
         <div class="text-center py-4">
             <div class="rounded-circle bg-warning text-dark d-inline-flex align-items-center justify-content-center mb-3"
-                 style="width: 64px; height: 64px;">
-                <i class="bi bi-x-circle fs-1"></i>
+                 style="width: 64px; height: 64px;"
+                 aria-hidden="true">
+                <i class="bi bi-x-circle fs-1" aria-hidden="true"></i>
             </div>
             <h3 class="fw-bold mb-2">Cita Cancelada</h3>
             <p class="text-muted">La cita ha sido cancelada en el sistema.</p>
 
             @if (_cancelledResult.IsLateCancellation)
             {
-                <div class="alert alert-warning text-start my-3">
-                    <h6 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Cancelación tardía (&lt;24h)</h6>
+                <div class="alert alert-warning text-start my-3" role="alert">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Cancelación tardía (&lt;24h)</h6>
                     <p class="small mb-1">
                         Esta cancelación se realizó con menos de 24 horas de anticipación.
                     </p>
@@ -39,8 +40,8 @@
 
             @if (_cancelledResult.IsBlocked)
             {
-                <div class="alert alert-danger text-start my-3">
-                    <h6 class="fw-bold mb-1"><i class="bi bi-slash-circle me-1"></i> Cuenta bloqueada para reservas en línea</h6>
+                <div class="alert alert-danger text-start my-3" role="alert">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i> Cuenta bloqueada para reservas en línea</h6>
                     <p class="small mb-0">
                         Has acumulado 3 marcas de impuntualidad. Para agendar futuras citas, comunícate directamente con el personal de la clínica para solicitar tu desbloqueo.
                     </p>
@@ -48,7 +49,7 @@
             }
 
             <div class="d-grid gap-2 mt-4">
-                <a class="btn btn-primary" href="/portal/@ContextClinicSubdomain">
+                <a class="btn btn-primary" href="/portal/@ContextClinicSubdomain" aria-label="Volver al portal del paciente">
                     Volver al portal
                 </a>
             </div>
@@ -58,20 +59,21 @@
     {
         <div class="text-center py-4">
             <div class="rounded-circle bg-danger-subtle text-danger d-inline-flex align-items-center justify-content-center mb-3"
-                 style="width: 56px; height: 56px;">
-                <i class="bi bi-calendar-x fs-2"></i>
+                 style="width: 56px; height: 56px;"
+                 aria-hidden="true">
+                <i class="bi bi-calendar-x fs-2" aria-hidden="true"></i>
             </div>
             <h4 class="fw-bold mb-2">No se encontró la cita para cancelar</h4>
             <p class="text-muted mb-4">@(_errorMessage ?? "El token no es válido o la cita ya fue cancelada previamente.")</p>
-            <a class="btn btn-outline-secondary" href="/portal/@ContextClinicSubdomain">
+            <a class="btn btn-outline-secondary" href="/portal/@ContextClinicSubdomain" aria-label="Volver al inicio">
                 Volver al inicio
             </a>
         </div>
     }
     else
     {
-        <h4 class="fw-bold text-danger mb-3">
-            <i class="bi bi-exclamation-octagon me-2"></i>Cancelar Cita
+        <h4 id="cancel-title" class="fw-bold text-danger mb-3">
+            <i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>Cancelar Cita
         </h4>
 
         <div class="card bg-light border mb-3 p-3">
@@ -84,40 +86,43 @@
 
         @if (_isLateWarning)
         {
-            <div class="alert alert-warning">
-                <h6 class="fw-bold mb-1"><i class="bi bi-clock-history me-1"></i> Aviso de política de cancelación</h6>
+            <div class="alert alert-warning" role="alert">
+                <h6 class="fw-bold mb-1"><i class="bi bi-clock-history me-1" aria-hidden="true"></i> Aviso de política de cancelación</h6>
                 <p class="small mb-0">
                     Faltan menos de 24 horas para el horario de tu cita. Cancelar ahora generará una <strong>marca de impuntualidad</strong> en tu historial. Al acumular 3 marcas, no podrás reservar por internet y deberás contactar a la clínica.
                 </p>
             </div>
         }
 
-        <div class="mb-3">
-            <label class="form-label fw-bold">Motivo de cancelación:</label>
-            <textarea class="form-control" rows="3" @bind="_cancellationReason" placeholder="Indica brevemente el motivo..."></textarea>
-        </div>
+        <form @onsubmit="ConfirmCancel" novalidate>
+            <div class="mb-3">
+                <label for="cancel-reason" class="form-label fw-bold">Motivo de cancelación:</label>
+                <textarea id="cancel-reason" class="form-control" rows="3" @bind="_cancellationReason" placeholder="Indica brevemente el motivo..." aria-required="true" aria-describedby="reason-help"></textarea>
+                <div id="reason-help" class="form-text">Este motivo se registrará en tu historial</div>
+            </div>
 
-        @if (!string.IsNullOrEmpty(_errorMessage))
-        {
-            <div class="alert alert-danger">@_errorMessage</div>
-        }
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div class="alert alert-danger" role="alert" aria-live="assertive">@_errorMessage</div>
+            }
 
-        <div class="d-flex gap-2">
-            <button class="btn btn-danger flex-grow-1" @onclick="ConfirmCancel" disabled="_isCancelling">
-                @if (_isCancelling)
-                {
-                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-                    <span>Procesando...</span>
-                }
-                else
-                {
-                    <span>Confirmar cancelación</span>
-                }
-            </button>
-            <a class="btn btn-outline-secondary" href="/portal/@ContextClinicSubdomain/appointment/@GetEffectiveToken()">
-                No cancelar
-            </a>
-        </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger flex-grow-1" disabled="@_isCancelling" aria-busy="@_isCancelling">
+                    @if (_isCancelling)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                        <span>Procesando...</span>
+                    }
+                    else
+                    {
+                        <span>Confirmar cancelación</span>
+                    }
+                </button>
+                <a class="btn btn-outline-secondary" href="/portal/@ContextClinicSubdomain/appointment/@GetEffectiveToken()" aria-label="No cancelar, volver a la cita">
+                    No cancelar
+                </a>
+            </div>
+        </form>
     }
 </div>
 

@@ -1,0 +1,205 @@
+@using Klinara.Web.Data
+@using Klinara.Web.Services
+@using Klinara.Web.Authorization
+@using Klinara.Web.Components.PatientPortal.Components
+
+<div class="booking-section card shadow-sm p-4 my-3" role="main" aria-labelledby="booking-title">
+    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+        <h3 id="booking-title" class="fw-bold text-primary mb-0">Reserva de cita</h3>
+        <span class="badge bg-light text-dark border @(string.IsNullOrEmpty(SessionState.PatientEmail) ? "d-none" : "")" aria-label="Correo verificado: @SessionState.PatientEmail">
+            <i class="bi bi-person-check me-1 text-success" aria-hidden="true"></i>@SessionState.PatientEmail
+        </span>
+    </div>
+
+    <div class="alert alert-danger alert-dismissible fade show @(string.IsNullOrEmpty(_errorMessage) ? "d-none" : "")" role="alert" aria-live="assertive">
+        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+        <span>@_errorMessage</span>
+        <button type="button" class="btn-close" @onclick="() => _errorMessage = null" aria-label="Cerrar error"></button>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-center py-5 @(_availableDoctors == null ? "" : "d-none")" role="status" aria-live="polite" aria-label="Cargando profesionales">
+        <div class="spinner-border text-primary me-2" aria-hidden="true"></div>
+        <span>Cargando profesionales disponibles...</span>
+    </div>
+
+    <div class="@(_availableDoctors == null ? "d-none" : "")">
+        <section aria-labelledby="step1-title" class="mb-4">
+            <h4 id="step1-title" class="fw-bold text-secondary mb-3 visually-hidden">Paso 1: Seleccionar profesional</h4>
+            <DoctorSelector Doctors="_availableDoctors"
+                            SelectedDoctor="_selectedDoctor"
+                            SelectedDoctorChanged="OnDoctorSelected" />
+
+            <section aria-labelledby="step2-title" class="border-top pt-4 mt-2 @(_selectedDoctor == null ? "d-none" : "")">
+                <h4 id="step2-title" class="fw-bold text-secondary mb-3 visually-hidden">Paso 2: Seleccionar horario</h4>
+                <SlotPicker AvailableSlots="_availableSlots"
+                            SelectedSlot="_selectedSlot"
+                            SelectedSlotChanged="OnSlotSelected"
+                            IsLoading="_loadingSlots" />
+            </section>
+
+            <section aria-labelledby="step3-title" class="card bg-light border-primary mt-4 p-3 shadow-sm @(_selectedSlot == null || _selectedDoctor == null ? "d-none" : "")">
+                <h5 id="step3-title" class="fw-bold text-primary mb-3">
+                    <i class="bi bi-card-checklist me-2" aria-hidden="true"></i>Confirmar detalles de la cita
+                </h5>
+
+                <div class="mb-3">
+                    <strong>Profesional:</strong> @_selectedDoctor.DoctorName
+                </div>
+                <div class="mb-3">
+                    <strong>Fecha y hora:</strong> @_selectedSlot.StartAt.ToString("dd/MM/yyyy HH:mm") - @_selectedSlot.EndAt.ToString("HH:mm")
+                </div>
+                <div class="mb-3">
+                    <label for="booking-type" class="form-label fw-bold">Tipo de cita:</label>
+                    <select id="booking-type" class="form-select" @bind="_appointmentType" aria-required="true">
+                        <option value="@AppointmentType.FirstVisit">Primera vez</option>
+                        <option value="@AppointmentType.FollowUp">Seguimiento / Control</option>
+                        <option value="@AppointmentType.Procedure">Procedimiento</option>
+                        <option value="@AppointmentType.Telemedicine">Telemedicina</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="booking-notes" class="form-label fw-bold">Notas o motivo de consulta (opcional):</label>
+                    <input id="booking-notes" type="text" class="form-control" @bind="_notes" placeholder="Ej. Dolor dental leve, revisión..." maxlength="500" aria-describedby="notes-help" />
+                    <div id="notes-help" class="form-text">Información adicional para el profesional</div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-primary px-4 py-2" @onclick="ConfirmBooking" disabled="@_isBooking" aria-busy="@_isBooking">
+                        @BookingButtonContent
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => _selectedSlot = null" disabled="@_isBooking" aria-label="Cambiar horario seleccionado">
+                        Cambiar horario
+                    </button>
+                </div>
+            </section>
+        </section>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string ContextClinicSubdomain { get; set; } = string.Empty;
+    [Parameter] public string? QueryToken { get; set; }
+
+    [Inject] protected IPatientPortalService PortalService { get; set; } = null!;
+    [Inject] protected PatientPortalSessionState SessionState { get; set; } = null!;
+    [Inject] protected NavigationManager NavigationManager { get; set; } = null!;
+
+    private List<DoctorAvailabilityDto>? _availableDoctors;
+    private DoctorAvailabilityDto? _selectedDoctor;
+    private List<TimeSlot> _availableSlots = new();
+    private TimeSlot? _selectedSlot;
+    private AppointmentType _appointmentType = AppointmentType.FollowUp;
+    private string? _notes;
+    private bool _loadingSlots = false;
+    private bool _isBooking = false;
+    private string? _errorMessage;
+
+    private RenderFragment BookingButtonContent => builder =>
+    {
+        if (_isBooking)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "spinner-border spinner-border-sm me-2");
+            builder.AddAttribute(2, "aria-hidden", "true");
+            builder.CloseElement();
+            builder.AddContent(3, "Reservando...");
+        }
+        else
+        {
+            builder.OpenElement(4, "i");
+            builder.AddAttribute(5, "class", "bi bi-calendar-check me-2");
+            builder.AddAttribute(6, "aria-hidden", "true");
+            builder.CloseElement();
+            builder.AddContent(7, "Confirmar reserva");
+        }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrEmpty(SessionState.PortalToken) && !string.IsNullOrEmpty(QueryToken))
+            SessionState.PortalToken = QueryToken;
+
+        if (string.IsNullOrEmpty(SessionState.PortalToken))
+        {
+            NavigationManager.NavigateTo($"/portal/{ContextClinicSubdomain}/verify");
+            return;
+        }
+
+        SessionState.ClinicSubdomain = ContextClinicSubdomain;
+
+        try
+        {
+            _availableDoctors = await PortalService.GetAvailableDoctorsAsync(ContextClinicSubdomain);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error al cargar profesionales: {ex.Message}";
+            _availableDoctors = new List<DoctorAvailabilityDto>();
+        }
+    }
+
+    private async Task OnDoctorSelected(DoctorAvailabilityDto doc)
+    {
+        _selectedDoctor = doc;
+        _selectedSlot = null;
+        _availableSlots.Clear();
+        _loadingSlots = true;
+        _errorMessage = null;
+
+        try
+        {
+            var start = DateTime.UtcNow.Date.AddDays(1);
+            var end = start.AddDays(45);
+            _availableSlots = await PortalService.GetAvailableSlotsAsync(ContextClinicSubdomain, doc.DoctorId, start, end);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error al cargar horarios: {ex.Message}";
+        }
+        finally
+        {
+            _loadingSlots = false;
+        }
+    }
+
+    private void OnSlotSelected(TimeSlot slot) => _selectedSlot = slot;
+
+    private async Task ConfirmBooking()
+    {
+        if (_selectedSlot == null || _selectedDoctor == null) return;
+
+        var token = SessionState.PortalToken;
+        if (string.IsNullOrEmpty(token))
+        {
+            _errorMessage = "Tu sesión ha expirado. Por favor ingresa tu correo nuevamente.";
+            return;
+        }
+
+        _isBooking = true;
+        _errorMessage = null;
+
+        try
+        {
+            var dto = new BookAppointmentDto(_selectedDoctor.DoctorId, _selectedSlot.StartAt, _selectedSlot.EndAt, _appointmentType, _notes);
+            var result = await PortalService.BookAppointmentAsync(token, dto);
+
+            if (result.Success)
+            {
+                SessionState.LastAppointmentId = result.AppointmentId;
+                SessionState.ConfirmationToken = result.ConfirmationToken;
+                SessionState.ManagementToken = result.ManagementToken;
+                var targetToken = result.ManagementToken ?? result.ConfirmationToken;
+                NavigationManager.NavigateTo($"/portal/{ContextClinicSubdomain}/appointment/{targetToken}");
+            }
+            else
+            {
+                _errorMessage = result.Error ?? "No fue posible reservar la cita. Por favor intenta con otro horario.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error al reservar: {ex.Message}";
+        }
+        finally { _isBooking = false; }
+    }
+}

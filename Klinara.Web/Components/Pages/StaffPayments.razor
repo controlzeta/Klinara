@@ -18,16 +18,16 @@
             <h2 class="fw-bold text-primary mb-1">Registro de Pagos y Abonos</h2>
             <p class="text-muted mb-0">Gestión de cobros manuales (Efectivo, Tarjeta, SPEI) y saldos</p>
         </div>
-        <button class="btn btn-success" @onclick="() => _showNewModal = true">
-            <i class="bi bi-cash me-1"></i> Registrar Pago
+        <button class="btn btn-success" @onclick="() => _showNewModal = true" aria-label="Registrar nuevo pago">
+            <i class="bi bi-cash me-1" aria-hidden="true"></i> Registrar Pago
         </button>
     </div>
 
     @if (!string.IsNullOrEmpty(_statusMessage))
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
             @_statusMessage
-            <button type="button" class="btn-close" @onclick="() => _statusMessage = null"></button>
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
         </div>
     }
 
@@ -35,29 +35,30 @@
     <div class="card p-3 mb-4 shadow-sm bg-light border-0">
         <div class="row align-items-center">
             <div class="col-12 col-md-4">
-                <label class="form-label fw-bold small text-muted text-uppercase mb-1">Filtrar Saldo por Paciente</label>
-                <select class="form-select" @onchange="OnPatientFilterChanged">
+                <label for="filter-patient" class="form-label fw-bold small text-muted text-uppercase mb-1">Filtrar Saldo por Paciente</label>
+                <select id="filter-patient" class="form-select" @onchange="OnPatientFilterChanged" aria-describedby="filter-help">
                     <option value="">-- Todos los pacientes --</option>
                     @foreach (var p in _availablePatients)
                     {
                         <option value="@p.Id" selected="@(p.Id == _selectedPatientIdFilter)">@p.FullName</option>
                     }
                 </select>
+                <div id="filter-help" class="form-text">Selecciona un paciente para ver su saldo individual</div>
             </div>
             @if (_currentBalance != null)
             {
                 <div class="col-12 col-md-8 mt-3 mt-md-0 d-flex gap-4">
                     <div>
                         <small class="text-muted text-uppercase fw-bold">Total Adeudado</small>
-                        <h4 class="fw-bold mb-0 text-dark">$@_currentBalance.TotalDue.ToString("N2")</h4>
+                        <h4 class="fw-bold mb-0 text-dark" aria-label="Total adeudado: @_currentBalance.TotalDue.ToString("N2")">$@_currentBalance.TotalDue.ToString("N2")</h4>
                     </div>
                     <div>
                         <small class="text-muted text-uppercase fw-bold">Total Pagado</small>
-                        <h4 class="fw-bold mb-0 text-success">$@_currentBalance.TotalPaid.ToString("N2")</h4>
+                        <h4 class="fw-bold mb-0 text-success" aria-label="Total pagado: @_currentBalance.TotalPaid.ToString("N2")">$@_currentBalance.TotalPaid.ToString("N2")</h4>
                     </div>
                     <div>
                         <small class="text-muted text-uppercase fw-bold">Saldo Pendiente</small>
-                        <h4 class="fw-bold mb-0 @(_currentBalance.Balance > 0 ? "text-danger" : "text-muted")">
+                        <h4 class="fw-bold mb-0 @(_currentBalance.Balance > 0 ? "text-danger" : "text-muted")" aria-label="Saldo pendiente: @_currentBalance.Balance.ToString("N2")">
                             $@_currentBalance.Balance.ToString("N2")
                         </h4>
                     </div>
@@ -69,14 +70,16 @@
     @if (_isLoading)
     {
         <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status"></div>
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando pagos">
+                <span class="visually-hidden">Cargando pagos...</span>
+            </div>
             <p class="mt-2 text-muted">Cargando pagos...</p>
         </div>
     }
     else if (_payments == null || !_payments.Any())
     {
         <div class="card p-5 text-center shadow-sm">
-            <i class="bi bi-wallet2 display-4 text-muted mb-3"></i>
+            <i class="bi bi-wallet2 display-4 text-muted mb-3" aria-hidden="true"></i>
             <h5>No hay pagos registrados</h5>
             <p class="text-muted">Registra el primer abono o pago de consulta.</p>
         </div>
@@ -85,15 +88,15 @@
     {
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" role="grid">
                     <thead class="table-light">
                         <tr>
-                            <th>Fecha</th>
-                            <th>Paciente</th>
-                            <th>Concepto</th>
-                            <th>Método</th>
-                            <th>Monto</th>
-                            <th>Notas</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Paciente</th>
+                            <th scope="col">Concepto</th>
+                            <th scope="col">Método</th>
+                            <th scope="col">Monto</th>
+                            <th scope="col">Notas</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -104,14 +107,14 @@
                                 <td class="fw-bold">@pay.PatientName</td>
                                 <td>@pay.Concept</td>
                                 <td>
-                                    <span class="badge bg-light text-dark border">
+                                    <span class="badge bg-light text-dark border" aria-label="Método: @GetMethodName(pay.Method)">
                                         @GetMethodName(pay.Method)
                                     </span>
                                 </td>
-                                <td class="fw-bold text-success fs-6">
+                                <td class="fw-bold text-success fs-6" aria-label="Monto: @pay.Amount.ToString("N2")">
                                     +$@pay.Amount.ToString("N2")
                                 </td>
-                                <td><small class="text-muted">@(pay.AppointmentInfo ?? "-")</small></td>
+                                <td><small class="text-muted">@(pay.AppointmentInfo ?? "—")</small></td>
                             </tr>
                         }
                     </tbody>
@@ -123,31 +126,33 @@
 
 @if (_showNewModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-new-payment-title">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Registrar Pago Manual</h5>
-                    <button type="button" class="btn-close" @onclick="() => _showNewModal = false"></button>
+                    <h5 id="modal-new-payment-title" class="modal-title fw-bold">Registrar Pago Manual</h5>
+                    <button type="button" class="btn-close" @onclick="() => _showNewModal = false" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Paciente *</label>
-                        <select class="form-select" @bind="_newPaymentPatientId">
+                        <label for="payment-patient" class="form-label fw-semibold">Paciente *</label>
+                        <select id="payment-patient" class="form-select" @bind="_newPaymentPatientId" aria-required="true" aria-describedby="patient-help">
                             <option value="@Guid.Empty">-- Selecciona un paciente --</option>
                             @foreach (var p in _availablePatients)
                             {
                                 <option value="@p.Id">@p.FullName (Adeudo: $@p.TotalDue.ToString("N2"))</option>
                             }
                         </select>
+                        <div id="patient-help" class="form-text">Paciente al que se le cobra el pago</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Monto ($) *</label>
-                        <input type="number" step="0.01" class="form-control" @bind="_newPaymentAmount" />
+                        <label for="payment-amount" class="form-label fw-semibold">Monto ($) *</label>
+                        <input id="payment-amount" type="number" step="0.01" class="form-control" @bind="_newPaymentAmount" aria-required="true" aria-describedby="amount-help" />
+                        <div id="amount-help" class="form-text">Monto del pago en pesos mexicanos</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Método de Pago *</label>
-                        <select class="form-select" @bind="_newPaymentMethod">
+                        <label for="payment-method" class="form-label fw-semibold">Método de Pago *</label>
+                        <select id="payment-method" class="form-select" @bind="_newPaymentMethod" aria-required="true">
                             <option value="@PaymentMethod.Cash">Efectivo</option>
                             <option value="@PaymentMethod.CreditCard">Tarjeta de Crédito</option>
                             <option value="@PaymentMethod.DebitCard">Tarjeta de Débito</option>
@@ -156,12 +161,14 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Concepto *</label>
-                        <input type="text" class="form-control" @bind="_newPaymentConcept" placeholder="Ej. Consulta primera vez / Abono tratamiento" />
+                        <label for="payment-concept" class="form-label fw-semibold">Concepto *</label>
+                        <input id="payment-concept" type="text" class="form-control" @bind="_newPaymentConcept" placeholder="Ej. Consulta primera vez / Abono tratamiento" aria-required="true" aria-describedby="concept-help" />
+                        <div id="concept-help" class="form-text">Descripción breve del concepto del pago</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Notas adicionales</label>
-                        <textarea class="form-control" rows="2" @bind="_newPaymentNotes" placeholder="No. de recibo o comprobante"></textarea>
+                        <label for="payment-notes" class="form-label fw-semibold">Notas adicionales</label>
+                        <textarea id="payment-notes" class="form-control" rows="2" @bind="_newPaymentNotes" placeholder="No. de recibo o comprobante" aria-describedby="notes-help"></textarea>
+                        <div id="notes-help" class="form-text">Opcional, número de recibo, comprobante o referencia</div>
                     </div>
                 </div>
                 <div class="modal-footer">

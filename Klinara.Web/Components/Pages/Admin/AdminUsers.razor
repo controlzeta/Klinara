@@ -22,68 +22,71 @@
             <h2 class="fw-bold text-primary mb-1">Gestión de Usuarios</h2>
             <p class="text-muted mb-0">Administración global de usuarios de la plataforma</p>
         </div>
-        <button class="btn btn-primary" @onclick="() => OpenModal(null)">
-            <i class="bi bi-person-plus me-1"></i> Nuevo Usuario
+        <button class="btn btn-primary" @onclick="() => OpenModal(null)" aria-label="Crear nuevo usuario">
+            <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Nuevo Usuario
         </button>
     </div>
 
     @if (!string.IsNullOrEmpty(_statusMessage))
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
+        <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
             @_statusMessage
-            <button type="button" class="btn-close" @onclick="() => _statusMessage = null"></button>
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
         </div>
     }
 
     <!-- Filtros -->
-        <div class="card p-3 mb-4 shadow-sm bg-light border-0">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label fw-bold small text-muted">Buscar</label>
-                    <input type="text" class="form-control" @bind="_searchTerm" @bind:event="oninput" placeholder="Email, nombre..." />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-bold small text-muted">Rol</label>
-                    <select class="form-select" value="@_selectedRole" @onchange="OnSelectedRoleChanged">
-                        <option value="">Todos los roles</option>
-                        @foreach (var role in KlinaraRoles.All)
-                        {
-                            <option value="@role">@role</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-bold small text-muted">Clínica</label>
-                    <select class="form-select" value="@_selectedClinicId" @onchange="OnSelectedClinicIdChanged">
-                        <option value="">Todas las clínicas</option>
-                        @foreach (var c in _clinics)
-                        {
-                            <option value="@c.Id">@c.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label fw-bold small text-muted">Estado</label>
-                    <select class="form-select" value="@_selectedActive" @onchange="OnSelectedActiveChanged">
-                        <option value="">Todos</option>
-                        <option value="true">Activos</option>
-                        <option value="false">Inactivos</option>
-                    </select>
-                </div>
+    <div class="card p-3 mb-4 shadow-sm bg-light border-0">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label for="filter-search" class="form-label fw-bold small text-muted">Buscar</label>
+                <input id="filter-search" type="text" class="form-control" @bind="_searchTerm" @bind:event="oninput" placeholder="Email, nombre..." aria-describedby="search-help" />
+                <div id="search-help" class="form-text">Buscar por email, nombre de usuario o nombre completo</div>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-role" class="form-label fw-bold small text-muted">Rol</label>
+                <select id="filter-role" class="form-select" value="@_selectedRole" @onchange="OnSelectedRoleChanged">
+                    <option value="">Todos los roles</option>
+                    @foreach (var role in KlinaraRoles.All)
+                    {
+                        <option value="@role">@role</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-clinic" class="form-label fw-bold small text-muted">Clínica</label>
+                <select id="filter-clinic" class="form-select" value="@_selectedClinicId" @onchange="OnSelectedClinicIdChanged">
+                    <option value="">Todas las clínicas</option>
+                    @foreach (var c in _clinics)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="filter-active" class="form-label fw-bold small text-muted">Estado</label>
+                <select id="filter-active" class="form-select" value="@_selectedActive" @onchange="OnSelectedActiveChanged">
+                    <option value="">Todos</option>
+                    <option value="true">Activos</option>
+                    <option value="false">Inactivos</option>
+                </select>
             </div>
         </div>
+    </div>
 
     @if (_isLoading)
     {
         <div class="text-center py-5">
-            <div class="spinner-border text-primary" role="status"></div>
+            <div class="spinner-border text-primary" role="status" aria-label="Cargando usuarios">
+                <span class="visually-hidden">Cargando usuarios...</span>
+            </div>
             <p class="mt-2 text-muted">Cargando usuarios...</p>
         </div>
     }
     else if (_filteredUsers == null || !_filteredUsers.Any())
     {
         <div class="card p-5 text-center shadow-sm">
-            <i class="bi bi-people display-4 text-muted mb-3"></i>
+            <i class="bi bi-people display-4 text-muted mb-3" aria-hidden="true"></i>
             <h5>No hay usuarios</h5>
             <p class="text-muted">Crea el primer usuario para comenzar.</p>
         </div>
@@ -92,16 +95,16 @@
     {
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0" role="grid">
                     <thead class="table-light">
                         <tr>
-                            <th>Email</th>
-                            <th>Nombre</th>
-                            <th>Rol</th>
-                            <th>Clínica</th>
-                            <th>Estado</th>
-                            <th>Último Acceso</th>
-                            <th class="text-end">Acciones</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Rol</th>
+                            <th scope="col">Clínica</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Último Acceso</th>
+                            <th scope="col" class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -115,55 +118,61 @@
                                 </td>
                                 <td>@(user.FullName ?? "—")</td>
                                 <td>
-                                    <span class="badge @GetRoleBadgeClass(userRole)">@userRole</span>
+                                    <span class="badge @GetRoleBadgeClass(userRole)" aria-label="Rol: @userRole">@userRole</span>
                                 </td>
                                 <td>
                                     @if (user.Clinic != null)
                                     {
-                                        <span class="badge bg-light text-dark border">@user.Clinic.Name</span>
+                                        <span class="badge bg-light text-dark border" aria-label="Clínica: @user.Clinic.Name">@user.Clinic.Name</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary">Plataforma</span>
+                                        <span class="badge bg-secondary" aria-label="Clínica: Plataforma">Plataforma</span>
                                     }
                                 </td>
                                 <td>
-                                    <span class="badge @(user.IsActive ? "bg-success" : "bg-danger")">
+                                    <span class="badge @(user.IsActive ? "bg-success" : "bg-danger")" aria-label="Estado: @(user.IsActive ? "Activo" : "Inactivo")">
                                         @(user.IsActive ? "Activo" : "Inactivo")
                                     </span>
                                     @if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.UtcNow)
                                     {
-                                        <span class="badge bg-warning text-dark ms-1">Bloqueado</span>
+                                        <span class="badge bg-warning text-dark ms-1" aria-label="Cuenta bloqueada temporalmente">Bloqueado</span>
                                     }
                                 </td>
                                 <td>@(user.LastLoginAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca")</td>
                                 <td class="text-end">
-                                    <div class="btn-group btn-group-sm" role="group">
-                                        <button class="btn btn-outline-primary" @onclick="() => OpenModal(user)" title="Editar">
-                                            <i class="bi bi-pencil"></i>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de usuario">
+                                        <button class="btn btn-outline-primary" @onclick="() => OpenModal(user)" aria-label="Editar usuario @user.Email">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Editar</span>
                                         </button>
-                                        <button class="btn btn-outline-warning" @onclick="() => OpenChangeRoleModal(user)" title="Cambiar Rol">
-                                            <i class="bi bi-person-badge"></i>
+                                        <button class="btn btn-outline-warning" @onclick="() => OpenChangeRoleModal(user)" aria-label="Cambiar rol de @user.Email">
+                                            <i class="bi bi-person-badge" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Cambiar rol</span>
                                         </button>
                                         @if (user.ClinicId.HasValue)
                                         {
-                                            <button class="btn btn-outline-info" @onclick="() => OpenChangeClinicModal(user)" title="Cambiar Clínica">
-                                                <i class="bi bi-building"></i>
+                                            <button class="btn btn-outline-info" @onclick="() => OpenChangeClinicModal(user)" aria-label="Cambiar clínica de @user.Email">
+                                                <i class="bi bi-building" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Cambiar clínica</span>
                                             </button>
                                         }
-                                        <button class="btn btn-outline-secondary" @onclick="() => OpenResetPasswordModal(user)" title="Resetear Contraseña">
-                                            <i class="bi bi-key"></i>
+                                        <button class="btn btn-outline-secondary" @onclick="() => OpenResetPasswordModal(user)" aria-label="Resetear contraseña de @user.Email">
+                                            <i class="bi bi-key" aria-hidden="true"></i>
+                                            <span class="visually-hidden">Resetear contraseña</span>
                                         </button>
-                                        <button class="btn @(user.IsActive ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => ToggleActive(user)" title="@(user.IsActive ? "Desactivar" : "Activar")">
-                                                                                    @if (user.IsActive)
-                                                                                    {
-                                                                                        <i class="bi bi-x-circle"></i>
-                                                                                    }
-                                                                                    else
-                                                                                    {
-                                                                                        <i class="bi bi-check-circle"></i>
-                                                                                    }
-                                                                                </button>
+                                        <button class="btn @(user.IsActive ? "btn-outline-danger" : "btn-outline-success")" @onclick="() => ToggleActive(user)" aria-label="@(user.IsActive ? "Desactivar" : "Activar") usuario @user.Email">
+                                                                            @if (user.IsActive)
+                                                                            {
+                                                                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                                                                <span class="visually-hidden">Desactivar</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                                                                <span class="visually-hidden">Activar</span>
+                                                                            }
+                                                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -178,33 +187,35 @@
 <!-- Modal Editar Usuario -->
 @if (_showModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-user-title">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">@(_editingUser == null ? "Nuevo Usuario" : "Editar Usuario")</h5>
-                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                    <h5 id="modal-user-title" class="modal-title fw-bold">@(_editingUser == null ? "Nuevo Usuario" : "Editar Usuario")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <EditForm Model="_formModel" OnValidSubmit="SaveUser">
                         <DataAnnotationsValidator />
-                        <ValidationSummary class="text-danger" />
+                        <ValidationSummary class="text-danger" role="alert" aria-live="polite" />
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Email *</label>
-                                <InputText class="form-control" @bind-Value="_formModel.Email" placeholder="usuario@ejemplo.com" />
+                                <label for="user-email" class="form-label fw-semibold">Email *</label>
+                                <InputText id="user-email" class="form-control" @bind-Value="_formModel.Email" placeholder="usuario@ejemplo.com" aria-required="true" aria-describedby="email-help" />
+                                <div id="email-help" class="form-text">Email único para login</div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">@(_editingUser == null ? "Contraseña *" : "Nueva Contraseña (opcional)")</label>
-                                <InputText type="password" class="form-control" @bind-Value="_formModel.Password" placeholder="@(_editingUser == null ? "Mínimo 8 caracteres" : "Dejar vacío para no cambiar")" />
+                                <label for="user-password" class="form-label fw-semibold">@(_editingUser == null ? "Contraseña *" : "Nueva Contraseña (opcional)")</label>
+                                <InputText id="user-password" type="password" class="form-control" @bind-Value="_formModel.Password" placeholder="@(_editingUser == null ? "Mínimo 8 caracteres" : "Dejar vacío para no cambiar")" @aria-required="@(_editingUser == null)" aria-describedby="password-help" />
+                                <div id="password-help" class="form-text">@(_editingUser == null ? "Mínimo 8 caracteres" : "Dejar vacío para mantener la actual")</div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Nombre Completo</label>
-                                <InputText class="form-control" @bind-Value="_formModel.FullName" placeholder="Juan Pérez" />
+                                <label for="user-fullname" class="form-label fw-semibold">Nombre Completo</label>
+                                <InputText id="user-fullname" class="form-control" @bind-Value="_formModel.FullName" placeholder="Juan Pérez" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Rol *</label>
-                                <InputSelect class="form-select" @bind-Value="_formModel.Role">
+                                <label for="user-role" class="form-label fw-semibold">Rol *</label>
+                                <InputSelect id="user-role" class="form-select" @bind-Value="_formModel.Role" aria-required="true">
                                     @foreach (var role in KlinaraRoles.All)
                                     {
                                         <option value="@role">@role</option>
@@ -212,10 +223,10 @@
                                 </InputSelect>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Clínica</label>
-                                <InputSelect class="form-select" @bind-Value="_formModel.ClinicId">
+                                <label for="user-clinic" class="form-label fw-semibold">Clínica</label>
+                                <InputSelect id="user-clinic" class="form-select" @bind-Value="_formModel.ClinicId">
                                     <option value="">Sin clínica (Plataforma)</option>
-                                    @foreach (var c in _clinics)
+                                    @foreach (var c in _availableClinics)
                                     {
                                         <option value="@c.Id">@c.Name</option>
                                     }
@@ -224,8 +235,8 @@
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Estado</label>
                                 <div class="form-check form-switch mt-2">
-                                    <InputCheckbox class="form-check-input" @bind-Value="_formModel.IsActive" />
-                                    <label class="form-check-label fw-semibold">Activo</label>
+                                    <InputCheckbox id="user-active" class="form-check-input" @bind-Value="_formModel.IsActive" />
+                                    <label class="form-check-label fw-semibold" for="user-active">Activo</label>
                                 </div>
                             </div>
                         </div>
@@ -243,25 +254,25 @@
 <!-- Modal Cambiar Rol -->
 @if (_showChangeRoleModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-role-title">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Cambiar Rol: @_changeRoleUser?.Email</h5>
-                    <button type="button" class="btn-close" @onclick="CloseChangeRoleModal"></button>
+                    <h5 id="modal-role-title" class="modal-title fw-bold">Cambiar Rol: @_changeRoleUser?.Email</h5>
+                    <button type="button" class="btn-close" @onclick="CloseChangeRoleModal" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                                            <label class="form-label fw-semibold">Nuevo Rol</label>
-                                            <select class="form-select" value="@_changeRoleModel.NewRole" @onchange="OnChangeRoleModelRoleChanged">
-                                                @foreach (var role in KlinaraRoles.All)
-                                                {
-                                                    <option value="@role">@role</option>
-                                                }
-                                            </select>
-                                        </div>
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle me-2"></i>
+                        <label for="new-role" class="form-label fw-semibold">Nuevo Rol</label>
+                        <select id="new-role" class="form-select" value="@_changeRoleModel.NewRole" @onchange="OnChangeRoleModelRoleChanged" aria-required="true">
+                            @foreach (var role in KlinaraRoles.All)
+                            {
+                                <option value="@role">@role</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="alert alert-info" role="alert" aria-live="polite">
+                        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
                         <strong>AdminPlataforma:</strong> acceso global. <strong>AdminClinica:</strong> solo su clínica. <strong>Doctor/Empleado:</strong> solo su clínica.
                     </div>
                 </div>
@@ -277,24 +288,24 @@
 <!-- Modal Cambiar Clínica -->
 @if (_showChangeClinicModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-clinic-title">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Cambiar Clínica: @_changeClinicUser?.Email</h5>
-                    <button type="button" class="btn-close" @onclick="CloseChangeClinicModal"></button>
+                    <h5 id="modal-clinic-title" class="modal-title fw-bold">Cambiar Clínica: @_changeClinicUser?.Email</h5>
+                    <button type="button" class="btn-close" @onclick="CloseChangeClinicModal" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                                            <label class="form-label fw-semibold">Nueva Clínica</label>
-                                            <select class="form-select" value="@_changeClinicModel.NewClinicId" @onchange="OnChangeClinicModelClinicChanged">
-                                                <option value="">Sin clínica (Plataforma)</option>
-                                                @foreach (var c in _clinics)
-                                                {
-                                                    <option value="@c.Id">@c.Name</option>
-                                                }
-                                            </select>
-                                        </div>
+                        <label for="new-clinic" class="form-label fw-semibold">Nueva Clínica</label>
+                        <select id="new-clinic" class="form-select" value="@_changeClinicModel.NewClinicId" @onchange="OnChangeClinicModelClinicChanged">
+                            <option value="">Sin clínica (Plataforma)</option>
+                            @foreach (var c in _availableClinics)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseChangeClinicModal">Cancelar</button>
@@ -308,21 +319,21 @@
 <!-- Modal Resetear Contraseña -->
 @if (_showResetPasswordModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog">
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Resetear Contraseña: @_resetPasswordUser?.Email</h5>
-                    <button type="button" class="btn-close" @onclick="CloseResetPasswordModal"></button>
+                    <h5 id="modal-reset-title" class="modal-title fw-bold">Resetear Contraseña: @_resetPasswordUser?.Email</h5>
+                    <button type="button" class="btn-close" @onclick="CloseResetPasswordModal" aria-label="Cerrar modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
+                    <div class="alert alert-warning" role="alert" aria-live="polite">
+                        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                         Se generará una contraseña temporal y se enviará por email al usuario.
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Nueva Contraseña Temporal (opcional)</label>
-                        <input type="text" class="form-control" @bind="_resetPasswordModel.NewPassword" placeholder="Dejar vacío para auto-generar" />
+                        <label for="reset-password" class="form-label fw-semibold">Nueva Contraseña Temporal (opcional)</label>
+                        <input id="reset-password" type="text" class="form-control" @bind="_resetPasswordModel.NewPassword" placeholder="Dejar vacío para auto-generar" />
                     </div>
                 </div>
                 <div class="modal-footer">

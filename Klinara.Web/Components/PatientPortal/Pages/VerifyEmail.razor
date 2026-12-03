@@ -5,61 +5,65 @@
 @inject PatientPortalSessionState SessionState
 @inject NavigationManager NavigationManager
 
-<div class="verify-section card shadow-sm p-4 my-3 max-w-md mx-auto" style="max-width: 500px;">
-    <h3 class="fw-bold mb-3 text-center">Verificación por correo</h3>
+<div class="verify-section card shadow-sm p-4 my-3 max-w-md mx-auto" style="max-width: 500px;" role="main" aria-labelledby="verify-title">
+    <h3 id="verify-title" class="fw-bold mb-3 text-center">Verificación por correo</h3>
     <p class="text-muted text-center mb-4 small">
         Ingresa tu correo para recibir un código de seguridad de 6 dígitos.
     </p>
 
     @if (_isSending)
     {
-        <div class="d-flex align-items-center justify-content-center py-3">
-            <div class="spinner-border text-primary me-2" role="status"></div>
+        <div class="d-flex align-items-center justify-content-center py-3" role="status" aria-live="polite" aria-label="Enviando código">
+            <div class="spinner-border text-primary me-2" aria-hidden="true"></div>
             <span>Enviando código...</span>
         </div>
     }
     else if (!string.IsNullOrEmpty(_errorMessage))
     {
-        <div class="alert alert-danger" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <div class="alert alert-danger" role="alert" aria-live="assertive">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
             <span>@_errorMessage</span>
         </div>
     }
     else if (_otpSent)
     {
-        <div class="alert alert-success" role="alert">
-            <i class="bi bi-envelope-check me-2"></i>
+        <div class="alert alert-success" role="alert" aria-live="polite">
+            <i class="bi bi-envelope-check me-2" aria-hidden="true"></i>
             <span>Hemos enviado un código de 6 dígitos a <strong>@_email</strong>.</span>
         </div>
     }
 
     @if (!_otpSent)
     {
-        <div class="mb-3">
-            <label class="form-label fw-bold">Correo electrónico</label>
-            <input type="email" class="form-control" @bind="_email" placeholder="nombre@correo.com" maxlength="254" />
-        </div>
-        <button class="btn btn-primary w-100" @onclick="SendOtp" disabled="@_isSending">
-            Enviar código de acceso
-        </button>
+        <form @onsubmit="SendOtp" novalidate>
+            <div class="mb-3">
+                <label for="verify-email" class="form-label fw-bold">Correo electrónico</label>
+                <input id="verify-email" type="email" class="form-control" @bind="_email" placeholder="nombre@correo.com" maxlength="254" aria-required="true" autocomplete="email" />
+            </div>
+            <button type="submit" class="btn btn-primary w-100" disabled="@_isSending" aria-busy="@_isSending">
+                @if (_isSending) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> } Enviar código de acceso
+            </button>
+        </form>
     }
     else
     {
-        <div class="mb-3">
-            <label class="form-label fw-bold">Código de 6 dígitos</label>
-            <input type="text" class="form-control text-center fs-4 letter-spacing" @bind="_otpCode" maxlength="6" placeholder="000000" />
-            <div class="form-text">El código tiene una validez de 1 hora.</div>
-        </div>
-        <button class="btn btn-primary w-100 mb-2" @onclick="ValidateOtp" disabled="@_isSending">
-            Validar y continuar
-        </button>
-        <button class="btn btn-link text-decoration-none w-100" @onclick="ResendOtp" disabled="@_isSending">
-            Reenviar código
-        </button>
+        <form @onsubmit="ValidateOtp" novalidate>
+            <div class="mb-3">
+                <label for="verify-otp" class="form-label fw-bold">Código de 6 dígitos</label>
+                <input id="verify-otp" type="text" class="form-control text-center fs-4 letter-spacing" @bind="_otpCode" maxlength="6" placeholder="000000" aria-required="true" autocomplete="one-time-code" inputmode="numeric" />
+                <div class="form-text">El código tiene una validez de 1 hora.</div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 mb-2" disabled="@_isSending" aria-busy="@_isSending">
+                @if (_isSending) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> } Validar y continuar
+            </button>
+            <button type="button" class="btn btn-link text-decoration-none w-100" @onclick="ResendOtp" disabled="@_isSending">
+                Reenviar código
+            </button>
+        </form>
     }
 
     <div class="text-center mt-3 border-top pt-3">
-        <a href="/portal/@ContextClinicSubdomain" class="text-muted text-decoration-none small">
+        <a href="/portal/@ContextClinicSubdomain" class="text-muted text-decoration-none small" aria-label="Volver al inicio del portal">
             &larr; Volver al inicio
         </a>
     </div>
