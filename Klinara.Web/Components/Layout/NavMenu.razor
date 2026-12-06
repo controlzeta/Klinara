@@ -1,42 +1,137 @@
+@using Microsoft.AspNetCore.Authorization
+@using Klinara.Web.Authorization
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
 <div class="k-brand-bar">
     <a class="navbar-brand" href="" aria-label="Klinara, inicio">
         <span class="k-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" /></svg>
         </span>
-        <span class="k-brand-copy"><span>Klinara</span><small>ADMINISTRACIÓN CLÍNICA</small></span>
+        <span class="k-brand-copy"><span>Klinara</span>
+            <AuthorizeView Policy="PlatformAdminOnly">
+                <Authorized><small>ADMINISTRACIÓN GLOBAL</small></Authorized>
+            </AuthorizeView>
+            <AuthorizeView Policy="EmployeeOrAbove">
+                <Authorized><small>ADMINISTRACIÓN CLÍNICA</small></Authorized>
+            </AuthorizeView>
+        </span>
     </a>
 </div>
 
-<div class="k-clinic-switcher" aria-label="Contexto del consultorio">
-    <span class="k-clinic-avatar" aria-hidden="true">K</span>
-    <span class="k-clinic-copy"><strong>Espacio de trabajo</strong><small>Gestión clínica</small></span>
-</div>
+<AuthorizeView Context="authContext">
+    <Authorized>
+        <div class="k-clinic-switcher" aria-label="@(authContext.User.IsInRole("PlatformAdmin") ? "Contexto global" : "Contexto del consultorio")">
+            <AuthorizeView Policy="PlatformAdminOnly">
+                <Authorized>
+                    <span class="k-clinic-avatar" aria-hidden="true">G</span>
+                    <span class="k-clinic-copy"><strong>Plataforma</strong><small>Todas las clínicas</small></span>
+                </Authorized>
+            </AuthorizeView>
+            <AuthorizeView Policy="EmployeeOrAbove">
+                <Authorized>
+                    <span class="k-clinic-avatar" aria-hidden="true">K</span>
+                    <span class="k-clinic-copy"><strong>Espacio de trabajo</strong><small>Gestión clínica</small></span>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="k-clinic-switcher" aria-label="Contexto del consultorio">
+            <span class="k-clinic-avatar" aria-hidden="true">K</span>
+            <span class="k-clinic-copy"><strong>Klinara</strong><small>Gestión clínica</small></span>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
 
 <div class="nav-scrollable" onclick="window.klinaraUi?.closeMenu()">
-    <nav class="nav flex-column" aria-label="Consultorio">
-        <p class="k-nav-heading">Consultorio</p>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-speedometer2 me-2" aria-hidden="true"></span> Resumen
-            </NavLink>
-        </div>
-        <AuthorizeView>
+    <nav class="nav flex-column" aria-label="Navegación principal">
+        <!-- SECCIÓN: ADMINISTRACIÓN GLOBAL (solo PlatformAdmin) -->
+        <AuthorizeView Policy="CanViewAllClinics">
             <Authorized>
+                <p class="k-nav-heading">Administración Global</p>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/clinics" Match="NavLinkMatch.Prefix">
+                        <span class="bi bi-building me-2" aria-hidden="true"></span> Clínicas
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="CanManageUsers">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/users" Match="NavLinkMatch.Prefix">
+                        <span class="bi bi-people me-2" aria-hidden="true"></span> Usuarios
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="CanManageSchedules">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/schedules" Match="NavLinkMatch.Prefix">
+                        <span class="bi bi-calendar3 me-2" aria-hidden="true"></span> Horarios Doctores
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/holidays" Match="NavLinkMatch.Prefix">
+                        <span class="bi bi-calendar-x me-2" aria-hidden="true"></span> Festivos
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/vacations" Match="NavLinkMatch.Prefix">
+                        <span class="bi bi-person-badge me-2" aria-hidden="true"></span> Vacaciones
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="CanManagePayments">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/reports" Match="NavLinkMatch.Prefix">
+                        <span class="bi bi-graph-up me-2" aria-hidden="true"></span> Reportes & Export
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <!-- SECCIÓN: CONSULTORIO (clinic staff: Employee, Doctor, ClinicAdmin) -->
+        <AuthorizeView Policy="EmployeeOrAbove">
+            <Authorized>
+                <p class="k-nav-heading">Consultorio</p>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                        <span class="bi bi-speedometer2 me-2" aria-hidden="true"></span> Resumen
+                    </NavLink>
+                </div>
+
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="staff/appointments">
                         <span class="bi bi-calendar-event me-2" aria-hidden="true"></span> Agenda
                     </NavLink>
                 </div>
+
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="staff/patients">
                         <span class="bi bi-people me-2" aria-hidden="true"></span> Pacientes
                     </NavLink>
                 </div>
+
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="staff/payments">
                         <span class="bi bi-cash-stack me-2" aria-hidden="true"></span> Pagos
                     </NavLink>
                 </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <!-- CUENTA (todos los usuarios autenticados) -->
+        <AuthorizeView>
+            <Authorized>
                 <p class="k-nav-heading mt-4">Cuenta</p>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="Account/Manage">
@@ -57,12 +152,12 @@
                 <p class="k-nav-heading mt-4">Acceso</p>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="Account/Login">
-                        <span class="bi bi-person-badge-nav-menu" aria-hidden="true"></span> Iniciar sesión
+                        <span class="bi bi-person-badge-nav-menu me-2" aria-hidden="true"></span> Iniciar sesión
                     </NavLink>
                 </div>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="Account/Register">
-                        <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Registrarse
+                        <span class="bi bi-person-nav-menu me-2" aria-hidden="true"></span> Registrarse
                     </NavLink>
                 </div>
             </NotAuthorized>
@@ -71,22 +166,33 @@
 </div>
 
 <div class="k-sidebar-footer">
-    <span>Gestión clara para tu consultorio</span>
+    <AuthorizeView Policy="PlatformAdminOnly">
+        <Authorized><span>Administración global de plataforma</span></Authorized>
+    </AuthorizeView>
+    <AuthorizeView Policy="EmployeeOrAbove">
+        <Authorized><span>Gestión clara para tu consultorio</span></Authorized>
+    </AuthorizeView>
     <AuthorizeView>
         <NotAuthorized>
             <a class="k-privacy-link ms-2 text-muted small" href="/privacy" target="_blank">
                 <i class="bi bi-shield-check me-1 small"></i> Aviso de privacidad
             </a>
         </NotAuthorized>
-        <Authorized>
+        <Authorized Context="authContext">
             <a class="k-privacy-link ms-2 text-muted small" href="/privacy" target="_blank">
                 <i class="bi bi-shield-check me-1 small"></i> Aviso de privacidad
             </a>
             <div class="k-user-card">
-                <span class="k-user-avatar" aria-hidden="true">K</span>
-                <span class="k-user-copy"><strong>@context.User.Identity?.Name</strong><small>Sesión activa</small></span>
+                <span class="k-user-avatar" aria-hidden="true">@(authContext.User.Identity?.Name?[0].ToString().ToUpper() ?? "A")</span>
+                <span class="k-user-copy"><strong>@authContext.User.Identity?.Name</strong>
+                    <AuthorizeView Policy="PlatformAdminOnly">
+                        <Authorized><small>Admin Plataforma</small></Authorized>
+                    </AuthorizeView>
+                    <AuthorizeView Policy="EmployeeOrAbove">
+                        <Authorized><small>Sesión activa</small></Authorized>
+                    </AuthorizeView>
+                </span>
             </div>
         </Authorized>
     </AuthorizeView>
 </div>
-

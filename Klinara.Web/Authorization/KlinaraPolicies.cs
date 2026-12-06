@@ -13,6 +13,7 @@ public static class KlinaraPolicies
     public const string CanManageUsers = "CanManageUsers";
     public const string CanManageAppointments = "CanManageAppointments";
     public const string CanManagePayments = "CanManagePayments";
+    public const string CanManageSchedules = "CanManageSchedules";
     public const string CanUnblockPatients = "CanUnblockPatients";
     public const string CanViewAllClinics = "CanViewAllClinics";
 
@@ -40,6 +41,9 @@ public static class KlinaraPolicies
             policy.RequireRole(KlinaraRoles.ClinicAdmin, KlinaraRoles.PlatformAdmin));
 
         options.AddPolicy(CanManageAppointments, policy =>
+            policy.RequireRole(KlinaraRoles.Employee, KlinaraRoles.Doctor, KlinaraRoles.ClinicAdmin, KlinaraRoles.PlatformAdmin));
+
+        options.AddPolicy(CanManageSchedules, policy =>
             policy.RequireRole(KlinaraRoles.Employee, KlinaraRoles.Doctor, KlinaraRoles.ClinicAdmin, KlinaraRoles.PlatformAdmin));
 
         options.AddPolicy(CanManagePayments, policy =>

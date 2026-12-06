@@ -94,6 +94,18 @@ builder.Services.AddScoped<IUserAdministrationService, UserAdministrationService
 // Enable controllers and API routes
 builder.Services.AddControllers();
 
+// HttpClient for components (e.g., AdminReports)
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped(sp =>
+{
+    var httpContext = sp.GetRequiredService<IHttpContextAccessor>().HttpContext;
+    var request = httpContext?.Request;
+    var baseUrl = request != null
+        ? $"{request.Scheme}://{request.Host}{request.PathBase}"
+        : builder.Configuration["BaseUrl"] ?? "http://localhost";
+    return new HttpClient { BaseAddress = new Uri(baseUrl) };
+});
+
 // Slot Generator (background job)
 builder.Services.AddSlotGenerator(builder.Configuration);
 

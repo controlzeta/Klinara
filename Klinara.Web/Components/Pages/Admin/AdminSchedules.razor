@@ -14,7 +14,7 @@
 
 <PageTitle>Horarios - Administración Global</PageTitle>
 
-<div class="container py-4">
+<div class="py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="fw-bold text-primary mb-1">Gestión de Horarios Médicos</h2>
@@ -38,7 +38,7 @@
         <div class="row g-3">
             <div class="col-md-3">
                 <label for="filter-clinic" class="form-label fw-bold small text-muted">Clínica</label>
-                <select id="filter-clinic" class="form-select" value="@_selectedClinicId" @onchange="OnSelectedClinicChanged">
+                <select id="filter-clinic" class="form-select" @bind-value="@SelectedClinicId" @bind-value:event="onchange">
                     <option value="">Todas las clínicas</option>
                     @foreach (var c in _clinics)
                     {
@@ -48,7 +48,7 @@
             </div>
             <div class="col-md-3">
                 <label for="filter-doctor" class="form-label fw-bold small text-muted">Doctor</label>
-                <select id="filter-doctor" class="form-select" value="@_selectedDoctorId" @onchange="OnSelectedDoctorChanged">
+                <select id="filter-doctor" class="form-select" @bind-value="@SelectedDoctorId" @bind-value:event="onchange">
                     <option value="">Todos los doctores</option>
                     @foreach (var d in _doctors)
                     {
@@ -58,7 +58,7 @@
             </div>
             <div class="col-md-3">
                 <label for="filter-day" class="form-label fw-bold small text-muted">Día de la semana</label>
-                <select id="filter-day" class="form-select" value="@_selectedDayOfWeek" @onchange="OnSelectedDayChanged">
+                <select id="filter-day" class="form-select" @bind-value="@SelectedDayOfWeek" @bind-value:event="onchange">
                     <option value="">Todos los días</option>
                     <option value="0">Domingo</option>
                     <option value="1">Lunes</option>
@@ -71,7 +71,7 @@
             </div>
             <div class="col-md-3">
                 <label for="filter-active" class="form-label fw-bold small text-muted">Estado</label>
-                <select id="filter-active" class="form-select" value="@_selectedActive" @onchange="OnSelectedActiveChanged">
+                <select id="filter-active" class="form-select" @bind-value="@SelectedActive" @bind-value:event="onchange">
                     <option value="">Todos</option>
                     <option value="true">Activos</option>
                     <option value="false">Inactivos</option>
@@ -188,9 +188,9 @@
             </div>
         </div>
     }
-</div>
 
 <!-- Modal Editar Horario -->
+</div>
 @if (_showModal)
 {
     <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-schedule-title">
@@ -304,6 +304,27 @@
     private int? _selectedDayOfWeek;
     private bool? _selectedActive;
 
+    private Guid? SelectedClinicId
+    {
+        get => _selectedClinicId;
+        set { _selectedClinicId = value; FilterSchedules(); }
+    }
+    private Guid? SelectedDoctorId
+    {
+        get => _selectedDoctorId;
+        set { _selectedDoctorId = value; FilterSchedules(); }
+    }
+    private int? SelectedDayOfWeek
+    {
+        get => _selectedDayOfWeek;
+        set { _selectedDayOfWeek = value; FilterSchedules(); }
+    }
+    private bool? SelectedActive
+    {
+        get => _selectedActive;
+        set { _selectedActive = value; FilterSchedules(); }
+    }
+
     // Modal
     private bool _showModal = false;
     private DoctorSchedule? _editingSchedule;
@@ -319,35 +340,41 @@
     private async Task LoadDataAsync()
     {
         _isLoading = true;
-
-        // Cargar doctores con rol Doctor
-        var doctorRole = await DbContext.Roles.FirstOrDefaultAsync(r => r.Name == KlinaraRoles.Doctor);
-        if (doctorRole != null)
+        try
         {
-            var doctorIds = await DbContext.UserRoles
-                .Where(ur => ur.RoleId == doctorRole.Id)
-                .Select(ur => ur.UserId)
+            // Cargar doctores con rol Doctor
+            var doctorRole = await DbContext.Roles.FirstOrDefaultAsync(r => r.Name == KlinaraRoles.Doctor);
+            if (doctorRole != null)
+            {
+                var doctorIds = await DbContext.UserRoles
+                    .Where(ur => ur.RoleId == doctorRole.Id)
+                    .Select(ur => ur.UserId)
+                    .ToListAsync();
+
+                _doctors = await DbContext.Users
+                    .Where(u => doctorIds.Contains(u.Id))
+                    .Include(u => u.Clinic)
+                    .OrderBy(u => u.UserName)
+                    .ToListAsync();
+            }
+            _availableDoctors = _doctors;
+
+            // Cargar horarios con relaciones
+            _schedules = await DbContext.DoctorSchedules
+                .Include(s => s.Doctor)
+                .Include(s => s.Clinic)
+                .OrderBy(s => s.Clinic!.Name)
+                .ThenBy(s => s.Doctor!.UserName)
+                .ThenBy(s => s.DayOfWeek)
+                .ThenBy(s => s.StartTime)
                 .ToListAsync();
 
-            _doctors = await DbContext.Users
-                .Where(u => doctorIds.Contains(u.Id))
-                .Include(u => u.Clinic)
-                .OrderBy(u => u.UserName)
-                .ToListAsync();
+            FilterSchedules();
         }
-        _availableDoctors = _doctors;
-
-        // Cargar horarios con relaciones
-        _schedules = await DbContext.DoctorSchedules
-            .Include(s => s.Doctor)
-            .Include(s => s.Clinic)
-            .OrderBy(s => s.Clinic!.Name)
-            .ThenBy(s => s.Doctor!.UserName)
-            .ThenBy(s => s.DayOfWeek)
-            .ThenBy(s => s.StartTime)
-            .ToListAsync();
-
-        FilterSchedules();
+        catch (Exception ex)
+        {
+            _statusMessage = $"Error cargando datos: {ex.Message}";
+        }
         _isLoading = false;
     }
 
@@ -357,17 +384,17 @@
 
         var query = _schedules.AsQueryable();
 
-        if (_selectedClinicId.HasValue)
-            query = query.Where(s => s.ClinicId == _selectedClinicId);
+        if (SelectedClinicId.HasValue)
+            query = query.Where(s => s.ClinicId == SelectedClinicId);
 
-        if (_selectedDoctorId.HasValue)
-            query = query.Where(s => s.DoctorId == _selectedDoctorId);
+        if (SelectedDoctorId.HasValue)
+            query = query.Where(s => s.DoctorId == SelectedDoctorId);
 
-        if (_selectedDayOfWeek.HasValue)
-            query = query.Where(s => (int)s.DayOfWeek == _selectedDayOfWeek.Value);
+        if (SelectedDayOfWeek.HasValue)
+            query = query.Where(s => (int)s.DayOfWeek == SelectedDayOfWeek.Value);
 
-        if (_selectedActive.HasValue)
-            query = query.Where(s => s.IsActive == _selectedActive.Value);
+        if (SelectedActive.HasValue)
+            query = query.Where(s => s.IsActive == SelectedActive.Value);
 
         _filteredSchedules = query.ToList();
     }
@@ -383,30 +410,6 @@
         DayOfWeek.Saturday => "Sábado",
         _ => day.ToString()
     };
-
-    private void OnSelectedClinicChanged(ChangeEventArgs e)
-    {
-        _selectedClinicId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
-        FilterSchedules();
-    }
-
-    private void OnSelectedDoctorChanged(ChangeEventArgs e)
-    {
-        _selectedDoctorId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : (Guid?)null;
-        FilterSchedules();
-    }
-
-    private void OnSelectedDayChanged(ChangeEventArgs e)
-    {
-        _selectedDayOfWeek = int.TryParse(e.Value?.ToString(), out var d) ? d : (int?)null;
-        FilterSchedules();
-    }
-
-    private void OnSelectedActiveChanged(ChangeEventArgs e)
-    {
-        _selectedActive = bool.TryParse(e.Value?.ToString(), out var b) ? b : (bool?)null;
-        FilterSchedules();
-    }
 
     private void OpenModal(DoctorSchedule? schedule)
     {
