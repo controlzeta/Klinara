@@ -406,9 +406,17 @@ public class PatientPortalServiceTests
         var tokenService = new PatientTokenService(context, tokenLogger);
         var portalToken = await tokenService.CreatePortalAccessTokenAsync(patient.Id, clinic.Id);
 
-        // Usar fecha fija (lunes 7 dic 2026) - hora local clínica
-        var fixedMonday = new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Unspecified);
+        // Usar un lunes en el futuro (dentro de 2 semanas) para evitar problemas de fechas pasadas
+        var now = DateTime.UtcNow;
+        var daysUntilNextMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        if (daysUntilNextMonday == 0) daysUntilNextMonday = 7;
+        var nextMonday = now.AddDays(daysUntilNextMonday + 14); // 2 semanas adelante
+        var fixedMonday = new DateTime(nextMonday.Year, nextMonday.Month, nextMonday.Day, 10, 0, 0, DateTimeKind.Unspecified); // 10:00 hora local clínica
+        // Verificar que es lunes
         Assert.Equal(DayOfWeek.Monday, fixedMonday.DayOfWeek);
+        // Verificar que está en el futuro
+        var fixedMondayUtc = TimeZoneInfo.ConvertTimeToUtc(fixedMonday, TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City"));
+        Assert.True(fixedMondayUtc > now.AddHours(3));
 
         var bookDto = new BookAppointmentDto(
             doctor.Id,
@@ -843,7 +851,18 @@ public class PatientPortalServiceTests
         var tokenService = new PatientTokenService(context, tokenLogger);
         var portalToken = await tokenService.CreatePortalAccessTokenAsync(patient.Id, clinic.Id);
 
-        var targetMonday = new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Unspecified);
+        // Usar un lunes en el futuro (dentro de 2 semanas) para evitar problemas de fechas pasadas
+        var now = DateTime.UtcNow;
+        var daysUntilNextMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        if (daysUntilNextMonday == 0) daysUntilNextMonday = 7;
+        var nextMonday = now.AddDays(daysUntilNextMonday + 14); // 2 semanas adelante
+        var targetMonday = new DateTime(nextMonday.Year, nextMonday.Month, nextMonday.Day, 10, 0, 0, DateTimeKind.Unspecified); // 10:00 hora local clínica
+        // Verificar que es lunes
+        Assert.Equal(DayOfWeek.Monday, targetMonday.DayOfWeek);
+        // Verificar que está en el futuro
+        var targetMondayUtc = TimeZoneInfo.ConvertTimeToUtc(targetMonday, TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City"));
+        Assert.True(targetMondayUtc > now.AddHours(3));
+
         var bookDto = new BookAppointmentDto(
             doctor.Id,
             targetMonday,

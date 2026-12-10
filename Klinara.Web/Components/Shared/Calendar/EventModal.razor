@@ -1,0 +1,90 @@
+@using Klinara.Web.Services
+@using Klinara.Web.Data
+
+@if (IsOpen)
+{
+    <div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="calendar-event-title">
+        <div class="modal">
+            <div class="modal-handle" aria-hidden="true"></div>
+            <div class="modal-header">
+                <h2 class="modal-title" id="calendar-event-title">@(EventData?.Id is null ? "Nueva cita" : "Editar cita")</h2>
+                <button type="button" class="modal-close" aria-label="Cerrar" @onclick="CloseAsync"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <form class="modal-body" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+                <label class="event-form-label" for="event-title">Título</label>
+                <input id="event-title" class="event-form-input" @bind="_model.Title" required />
+
+                <label class="event-form-label" for="event-type">Tipo</label>
+                <InputSelect id="event-type" class="event-form-select" @bind-Value="_model.Type">
+                    @foreach (var type in Enum.GetValues<AppointmentType>())
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </InputSelect>
+
+                <div class="event-form-row">
+                    <div>
+                        <label class="event-form-label" for="event-start">Inicio</label>
+                        <InputDate id="event-start" class="event-form-input" Type="InputDateType.DateTimeLocal" @bind-Value="_model.StartAt" />
+                    </div>
+                    <div>
+                        <label class="event-form-label" for="event-end">Fin</label>
+                        <InputDate id="event-end" class="event-form-input" Type="InputDateType.DateTimeLocal" @bind-Value="_model.EndAt" />
+                    </div>
+                </div>
+
+                <label class="event-form-label" for="event-room">Consultorio</label>
+                <input id="event-room" class="event-form-input" @bind="_model.Room" />
+
+                <label class="event-form-label" for="event-notes">Notas</label>
+                <textarea id="event-notes" class="event-form-textarea" @bind="_model.Notes"></textarea>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" @onclick="CloseAsync">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public CalendarEventInput? EventData { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<CalendarEventInput> OnSave { get; set; }
+
+    private CalendarEventInput _model = new();
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen)
+            _model = EventData is null ? new CalendarEventInput() : Copy(EventData);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_model.StartAt >= _model.EndAt)
+            return;
+        await OnSave.InvokeAsync(_model);
+        await OnClose.InvokeAsync();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private static CalendarEventInput Copy(CalendarEventInput source) => new()
+    {
+        Id = source.Id,
+        Title = source.Title,
+        Type = source.Type,
+        DoctorId = source.DoctorId,
+        ClinicId = source.ClinicId,
+        PatientId = source.PatientId,
+        PatientName = source.PatientName,
+        Room = source.Room,
+        StartAt = source.StartAt,
+        EndAt = source.EndAt,
+        Color = source.Color,
+        Notes = source.Notes
+    };
+}

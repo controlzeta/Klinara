@@ -9,6 +9,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Clinic> Clinics => Set<Clinic>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<AppointmentHistory> AppointmentHistory => Set<AppointmentHistory>();
+    public DbSet<AppointmentRecurrence> AppointmentRecurrences => Set<AppointmentRecurrence>();
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<TimeSlot> TimeSlots => Set<TimeSlot>();
     public DbSet<ClinicHoliday> ClinicHolidays => Set<ClinicHoliday>();
@@ -43,6 +44,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => new { e.ClinicId, e.StartAt });
             entity.HasIndex(e => new { e.DoctorId, e.StartAt });
+            entity.HasIndex(e => e.RecurrenceId); // For recurrence queries
             entity.HasOne(e => e.Doctor)
                 .WithMany()
                 .HasForeignKey(e => e.DoctorId)
@@ -59,6 +61,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .WithMany()
                 .HasForeignKey(e => e.CancelledByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Recurrence)
+                .WithMany(r => r.Instances)
+                .HasForeignKey(e => e.RecurrenceId)
+                .OnDelete(DeleteBehavior.NoAction); // Avoid cycle with AppointmentRecurrence.Instances
+            entity.HasMany(e => e.RecurrenceExceptions)
+                .WithOne()
+                .HasForeignKey(e => e.RecurrenceId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         // AppointmentHistory
@@ -74,6 +84,36 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .WithMany()
                 .HasForeignKey(e => e.ChangedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // AppointmentRecurrence
+        builder.Entity<AppointmentRecurrence>(entity =>
+        {
+            entity.HasIndex(e => e.ClinicId);
+            entity.HasIndex(e => e.DoctorId);
+            entity.HasIndex(e => e.PatientId);
+            entity.HasIndex(e => e.IsActive);
+            entity.HasIndex(e => new { e.ClinicId, e.IsActive });
+            entity.HasOne(e => e.Doctor)
+                .WithMany()
+                .HasForeignKey(e => e.DoctorId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Patient)
+                .WithMany()
+                .HasForeignKey(e => e.PatientId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Clinic)
+                .WithMany()
+                .HasForeignKey(e => e.ClinicId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.HasMany(e => e.Instances)
+                .WithOne(a => a.Recurrence)
+                .HasForeignKey(a => a.RecurrenceId)
+                .OnDelete(DeleteBehavior.NoAction); // Avoid cycle with Appointment.Recurrence
         });
 
         // DoctorSchedule

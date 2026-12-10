@@ -162,12 +162,12 @@ h1, h2, h3, h4, h5, h6 { color: var(--k-ink); font-family: inherit; font-feature
 .k-icon-button:hover { color: var(--k-blue); background: var(--k-surface-secondary); border-color: var(--k-blue); }
 .k-icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .k-mobile-menu { display: none; }
-.k-app-content { max-width: 1500px; margin: 0 auto; padding: 28px 30px 42px !important; }
+.k-app-content { max-width: 1500px; margin: 0 auto; padding: 16px 24px 32px !important; }
 .k-portal-content { max-width: 1180px; margin: 0 auto; padding: 22px 24px 40px; }
 .k-portal-label { min-width: 0; flex: 1; overflow: hidden; color: var(--k-muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Brand, clinic context, navigation and account links. */
-.k-brand-bar { display: flex; align-items: center; margin: 0 5px 22px; }
+.k-brand-bar { display: flex; align-items: center; margin: 0 5px 8px; }
 .klinara-sidebar .navbar-brand {
     display: inline-flex;
     align-items: center;
@@ -256,6 +256,13 @@ h1, h2, h3, h4, h5, h6 { color: var(--k-ink); font-family: inherit; font-feature
     border-color: var(--k-border) !important;
     border-radius: var(--k-radius-card) !important;
     box-shadow: var(--k-shadow);
+    padding: 0;
+}
+.card-body {
+    padding: 1.25rem;
+}
+.table-responsive {
+    padding: 0 0.75rem;
 }
 .card-header, .card-footer { color: var(--k-ink) !important; background: var(--k-surface-secondary) !important; border-color: var(--k-border) !important; }
 .card-title { color: var(--k-ink); font-weight: 600; }

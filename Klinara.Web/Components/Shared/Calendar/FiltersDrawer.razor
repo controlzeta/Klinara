@@ -1,0 +1,27 @@
+@using Klinara.Web.Services
+@inject CalendarStateService CalendarState
+
+@if (IsOpen)
+{
+    <div class="mobile-filters-backdrop open" @onclick="CloseAsync" aria-hidden="true"></div>
+    <aside class="mobile-filters-drawer open" role="dialog" aria-label="Filtros de agenda">
+        <div class="drawer-header">
+            <h2 class="drawer-title">Filtros</h2>
+            <button type="button" class="drawer-close" @onclick="CloseAsync" aria-label="Cerrar filtros"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="drawer-body">
+            <p class="text-muted">Los filtros activos se conservan al cambiar de vista.</p>
+            <p>Doctores seleccionados: @CalendarState.ActiveFilters.DoctorIds.Count</p>
+            <p>Clínicas seleccionadas: @CalendarState.ActiveFilters.ClinicIds.Count</p>
+            <p>Tipos seleccionados: @CalendarState.ActiveFilters.TypeValues.Count</p>
+            <button type="button" class="btn-secondary" @onclick="CalendarState.ClearFilters">Limpiar filtros</button>
+        </div>
+    </aside>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

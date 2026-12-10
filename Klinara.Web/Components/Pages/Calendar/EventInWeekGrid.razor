@@ -1,0 +1,77 @@
+@using Klinara.Web.Services
+@using Klinara.Web.Data
+
+@if (Event != null)
+{
+    var style = GetEventStyle(Event, DayStartUtc, TimeSlots);
+
+    <div class="cal-week-event"
+         style="@style"
+         @onclick="() => OnEventClick()"
+         @onclick:stopPropagation="true"
+         role="button"
+         tabindex="0"
+         aria-label="@GetEventAriaLabel(Event)">
+        <span class="cal-week-event-title">@GetEventTime(Event.StartAt) @Event.PatientName</span>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public AppointmentDto? Event { get; set; }
+
+    [Parameter]
+    public DateTime DayStartUtc { get; set; }
+
+    [Parameter]
+    public List<ViewTimeSlotDto> TimeSlots { get; set; } = new();
+
+    [Parameter]
+    public EventCallback<Guid> OnEventClickCallback { get; set; }
+
+    private string GetEventStyle(AppointmentDto evt, DateTime dayStartUtc, List<ViewTimeSlotDto> timeSlots)
+    {
+        var styles = new List<string>();
+
+        // Calculate top position based on event start time
+        var eventStartLocal = evt.StartAt.ToLocalTime();
+        var dayStartLocal = dayStartUtc.ToLocalTime();
+
+        var minutesFromDayStart = (eventStartLocal - dayStartLocal).TotalMinutes;
+        var topPx = (minutesFromDayStart / 30) * 24; // 24px per 30-min slot
+        styles.Add($"top: {Math.Max(0, topPx)}px");
+
+        // Calculate height based on duration
+        var durationMinutes = (evt.EndAt - evt.StartAt).TotalMinutes;
+        var heightPx = Math.Max(24, (durationMinutes / 30) * 24);
+        styles.Add($"height: {heightPx}px");
+
+        // Background color
+        styles.Add($"background: {evt.DoctorColor}");
+
+        // Z-index based on start time (later events on top)
+        var zIndex = (int)(minutesFromDayStart / 30) + 1;
+        styles.Add($"z-index: {zIndex}");
+
+        return string.Join("; ", styles);
+    }
+
+    private string GetEventTime(DateTime utcTime)
+    {
+        return utcTime.ToLocalTime().ToString("HH:mm");
+    }
+
+    private string GetEventAriaLabel(AppointmentDto evt)
+    {
+        return $"{evt.TypeLabel}: {evt.PatientName} con {evt.DoctorName}, {GetEventTime(evt.StartAt)} - {GetEventTime(evt.EndAt)}";
+    }
+
+    private void OnEventClick()
+    {
+        if (Event != null)
+        {
+            OnEventClickCallback.InvokeAsync(Event.Id);
+        }
+    }
+
+}

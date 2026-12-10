@@ -464,12 +464,19 @@ public class AppointmentServiceTests
 
         var service = CreateAppointmentService(context);
 
-        // Usar un lunes fijo conocido en el futuro (evita problemas de cálculo de "próximo lunes")
-        var fixedMonday = new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Unspecified); // Lunes 7 dic 2026 10:00 hora local clínica
+        // Usar un lunes en el futuro (dentro de 2 semanas) para evitar problemas de fechas pasadas
+        var now = DateTime.UtcNow;
+        var daysUntilNextMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        if (daysUntilNextMonday == 0) daysUntilNextMonday = 7;
+        var nextMonday = now.AddDays(daysUntilNextMonday + 14); // 2 semanas adelante
+        var fixedMonday = new DateTime(nextMonday.Year, nextMonday.Month, nextMonday.Day, 10, 0, 0, DateTimeKind.Unspecified); // 10:00 hora local clínica
         // Verificar que es lunes
         Assert.Equal(DayOfWeek.Monday, fixedMonday.DayOfWeek);
+        // Verificar que está en el futuro (al menos 3 horas UTC)
+        var fixedMondayUtc = TimeZoneInfo.ConvertTimeToUtc(fixedMonday, TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City"));
+        Assert.True(fixedMondayUtc > now.AddHours(3));
 
-        // Act - Cita a las 10:00 (dentro del horario 9-14)
+        // Act - Cita a las 10:00 hora local clínica (dentro del horario 9-14)
         var result = await service.CreateAppointmentFromPortalAsync(
             clinic.Id,
             doctor.Id,
@@ -557,8 +564,17 @@ public class AppointmentServiceTests
 
         var service = CreateAppointmentService(context);
 
-        var fixedMonday = new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Unspecified); // Lunes 10:00 hora local clínica
+        // Usar un lunes en el futuro (dentro de 2 semanas) para evitar problemas de fechas pasadas
+        var now = DateTime.UtcNow;
+        var daysUntilNextMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        if (daysUntilNextMonday == 0) daysUntilNextMonday = 7;
+        var nextMonday = now.AddDays(daysUntilNextMonday + 14); // 2 semanas adelante
+        var fixedMonday = new DateTime(nextMonday.Year, nextMonday.Month, nextMonday.Day, 10, 0, 0, DateTimeKind.Unspecified); // 10:00 hora local clínica
+        // Verificar que es lunes
         Assert.Equal(DayOfWeek.Monday, fixedMonday.DayOfWeek);
+        // Verificar que está en el futuro
+        var fixedMondayUtc = TimeZoneInfo.ConvertTimeToUtc(fixedMonday, TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City"));
+        Assert.True(fixedMondayUtc > now.AddHours(3));
 
         // Act
         var result = await service.CreateAppointmentFromPortalAsync(

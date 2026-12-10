@@ -60,6 +60,9 @@ public class Appointment
     [MaxLength(500)]
     public string? Notes { get; set; }
 
+    [MaxLength(100)]
+    public string? Room { get; set; }
+
     [MaxLength(200)]
     public string? CancellationReason { get; set; }
 
@@ -83,8 +86,18 @@ public class Appointment
     [ForeignKey(nameof(CreatedByUserId))]
     public virtual ApplicationUser CreatedByUser { get; set; } = null!;
 
+    // Recurrence
+    [MaxLength(500)]
+    public string? RecurrenceRule { get; set; } // RRULE string (e.g., "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261231")
+
+    public Guid? RecurrenceId { get; set; } // Link to AppointmentRecurrence (parent)
+
+    [ForeignKey(nameof(RecurrenceId))]
+    public virtual AppointmentRecurrence? Recurrence { get; set; } // Parent recurrence
+
     // Navigation
     public virtual ICollection<AppointmentHistory> History { get; set; } = new List<AppointmentHistory>();
+    public virtual ICollection<Appointment> RecurrenceExceptions { get; set; } = new List<Appointment>(); // Exception instances
 }
 
 public class AppointmentHistory
@@ -114,6 +127,64 @@ public class AppointmentHistory
 
     [ForeignKey(nameof(ChangedByUserId))]
     public virtual ApplicationUser? ChangedByUser { get; set; }
+}
+
+public class AppointmentRecurrence
+{
+    [Key]
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required]
+    public Guid ClinicId { get; set; }
+
+    [ForeignKey(nameof(ClinicId))]
+    public virtual Clinic Clinic { get; set; } = null!;
+
+    [Required]
+    public Guid DoctorId { get; set; }
+
+    [ForeignKey(nameof(DoctorId))]
+    public virtual ApplicationUser Doctor { get; set; } = null!;
+
+    [Required]
+    public Guid PatientId { get; set; }
+
+    [ForeignKey(nameof(PatientId))]
+    public virtual Patient Patient { get; set; } = null!;
+
+    [Required]
+    [MaxLength(500)]
+    public string RecurrenceRule { get; set; } = string.Empty; // RRULE (e.g., "FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=1;UNTIL=20261231")
+
+    [Required]
+    public DateTime StartAt { get; set; } // First occurrence start (UTC)
+
+    [Required]
+    public DateTime EndAt { get; set; } // First occurrence end (UTC)
+
+    [Required]
+    public AppointmentType Type { get; set; } = AppointmentType.FollowUp;
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    [MaxLength(100)]
+    public string? Room { get; set; }
+
+    public Guid CreatedByUserId { get; set; }
+
+    [ForeignKey(nameof(CreatedByUserId))]
+    public virtual ApplicationUser CreatedByUser { get; set; } = null!;
+
+    public bool IsActive { get; set; } = true;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime? UpdatedAt { get; set; }
+
+    // Navigation
+    public virtual ICollection<Appointment> Instances { get; set; } = new List<Appointment>(); // Generated instances
+    public virtual ICollection<DateTime> ExceptionDates { get; set; } = new List<DateTime>(); // EXDATE values
 }
 
 public class DoctorSchedule

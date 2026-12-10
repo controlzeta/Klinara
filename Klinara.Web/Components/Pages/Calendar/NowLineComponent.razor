@@ -1,0 +1,45 @@
+@using Klinara.Web.Services
+
+@if (ShowNowLine)
+{
+    var style = GetNowLineStyle(DayStartUtc, TimeSlots);
+
+    <div class="cal-week-now-line" style="@style" aria-hidden="true" aria-label="Hora actual"></div>
+}
+
+@code {
+    [Parameter]
+    public DateTime DayStartUtc { get; set; }
+
+    [Parameter]
+    public List<ViewTimeSlotDto> TimeSlots { get; set; } = new();
+
+    protected override void OnInitialized()
+    {
+        _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.Zero, TimeSpan.FromMinutes(1));
+    }
+
+    private bool ShowNowLine
+    {
+        get
+        {
+            var now = DateTime.UtcNow;
+            return now >= DayStartUtc && now < DayStartUtc.AddDays(1);
+        }
+    }
+
+    private string GetNowLineStyle(DateTime dayStartUtc, List<ViewTimeSlotDto> timeSlots)
+    {
+        var now = DateTime.UtcNow;
+        var minutesFromDayStart = (now - dayStartUtc).TotalMinutes;
+        var topPx = (minutesFromDayStart / 30) * 24; // 24px per 30-min slot
+        return $"top: {Math.Max(0, topPx)}px;";
+    }
+
+    private Timer? _timer;
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

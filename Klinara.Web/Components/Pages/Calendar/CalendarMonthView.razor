@@ -1,0 +1,129 @@
+@using Klinara.Web.Services
+@using Klinara.Web.Data
+@inject ICalendarService CalendarService
+@inject CalendarStateService CalendarState
+@inject ITimeZoneService TimeZoneService
+@inject IJSRuntime JS
+
+@implements IDisposable
+
+<div class="cal-view-month">
+    <div class="cal-grid" role="grid" aria-label="Calendario mensual">
+        <!-- Day Headers -->
+        @foreach (var dow in DayOfWeekLabels)
+        {
+            <div class="cal-day-header" role="columnheader">@dow</div>
+        }
+
+        @if (MonthViewData?.Days != null)
+        {
+            @foreach (var day in MonthViewData.Days)
+            {
+                <div class="cal-day-cell @GetDayCellClasses(day)"
+                     role="gridcell"
+                     aria-label="@GetDayAriaLabel(day)"
+                     @onclick="() => OnDayClick(day)">
+                    <div class="cal-day-number">@day.DayNumber</div>
+
+                    <div class="cal-events">
+                        @foreach (var evt in day.Events)
+                        {
+                            <div class="cal-event"
+                                 style="background:@evt.DoctorColor"
+                                 @onclick:stopPropagation="true"
+                                 @onclick="() => OnEventClick(evt)"
+                                 title="@evt.TypeLabel: @evt.PatientName - @GetEventTime(evt)">
+                                <span class="cal-event-time">@GetEventTime(evt)</span>
+                                <span>@evt.PatientName</span>
+                            </div>
+                        }
+
+                        @if (day.HiddenCount > 0)
+                        {
+                            <div class="cal-event-more"
+                                 @onclick:stopPropagation="true"
+                                 @onclick="() => OnMoreClick(day)">
+                                +@day.HiddenCount más
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <!-- Empty state for loading -->
+            @for (int i = 0; i < 42; i++)
+            {
+                <div class="cal-day-cell skeleton">
+                    <div class="cal-day-number skeleton-text"></div>
+                    <div class="cal-events skeleton-text"></div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public MonthViewDto? MonthViewData { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnEventClickCallback { get; set; }
+
+    [Parameter]
+    public EventCallback<DateTime> OnDayClickCallback { get; set; }
+
+    private static readonly string[] DayOfWeekLabels = { "Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb" };
+
+    protected override void OnInitialized()
+    {
+        CalendarState.StateChanged += StateHasChanged;
+    }
+
+    private string GetDayCellClasses(DayCellDto day)
+    {
+        var classes = new List<string> { "cal-day-cell" };
+        if (!day.IsCurrentMonth) classes.Add("other-month");
+        if (day.IsToday) classes.Add("today");
+        if (day.Events.Any()) classes.Add("has-events");
+        return string.Join(" ", classes);
+    }
+
+    private string GetDayAriaLabel(DayCellDto day)
+    {
+        var date = DateTime.UtcNow; // Would be converted from day.DateUtc
+        return $"{day.DayNumber} de {date:MMMM}, {day.Events.Count} citas";
+    }
+
+    private string GetEventTime(AppointmentDto evt)
+    {
+        // Convert UTC to local time for display
+        return evt.StartAt.ToLocalTime().ToString("HH:mm");
+    }
+
+    private void OnDayClick(DayCellDto day)
+    {
+        if (!day.IsCurrentMonth) return;
+        // Navigate to day view
+        CalendarState.SetDate(day.DateUtc);
+        CalendarState.SetView(CalendarView.Day);
+    }
+
+    private void OnEventClick(AppointmentDto evt)
+    {
+        OnEventClickCallback.InvokeAsync(evt.Id);
+    }
+
+    private void OnMoreClick(DayCellDto day)
+    {
+        // Navigate to day view to see all events
+        CalendarState.SetDate(day.DateUtc);
+        CalendarState.SetView(CalendarView.Day);
+    }
+
+    public void Dispose()
+    {
+        CalendarState.StateChanged -= StateHasChanged;
+    }
+}

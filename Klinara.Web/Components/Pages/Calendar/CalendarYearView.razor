@@ -1,0 +1,41 @@
+@using Klinara.Web.Services
+
+<div class="cal-view-year">
+    @if (YearViewData is null)
+    {
+        <div class="cal-empty"><p>El resumen anual no está disponible.</p></div>
+    }
+    else
+    {
+        <div class="cal-year-grid">
+            @foreach (var month in YearViewData.Months)
+            {
+                <section class="cal-mini-month" aria-label="@month.MonthName, @YearViewData.Year">
+                    <header class="cal-mini-month-header">
+                        <h3>@month.MonthName</h3>
+                        <span class="text-muted">@month.TotalEvents citas</span>
+                    </header>
+                    <div class="cal-mini-month-grid">
+                        @foreach (var label in DayLabels)
+                        {
+                            <span class="cal-mini-day-header">@label</span>
+                        }
+                        @for (var day = 1; day <= DateTime.DaysInMonth(YearViewData.Year, month.Month); day++)
+                        {
+                            var count = month.EventsByDay.TryGetValue(day, out var total) ? total : 0;
+                            <button type="button" class="cal-mini-day @(count > 0 ? "has-event" : "")"
+                                    aria-label="@day @month.MonthName: @count citas" title="@count citas">
+                                @day
+                            </button>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly string[] DayLabels = ["D", "L", "M", "X", "J", "V", "S"];
+    [Parameter] public YearViewDto? YearViewData { get; set; }
+}

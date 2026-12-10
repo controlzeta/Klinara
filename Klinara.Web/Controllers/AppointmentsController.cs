@@ -255,6 +255,61 @@ public class AppointmentsController : ControllerBase
 
         return Ok(new { Success = true });
     }
+
+    // POST: api/appointments/{id}/reschedule
+    [HttpPost("{id:guid}/reschedule")]
+    [Authorize(Policy = "CanManageAppointments")]
+    public async Task<ActionResult<Appointment>> Reschedule(Guid id, [FromBody] RescheduleAppointmentDto dto)
+    {
+        var validation = await ValidateResourceClinicAccessAsync(id, async (appointmentId) =>
+        {
+            var appt = await _context.Appointments.FindAsync(appointmentId);
+            return appt?.ClinicId;
+        });
+        if (validation != null) return validation;
+
+        var result = await _appointmentService.RescheduleAppointmentAsync(id, dto.NewStartAt, dto.NewEndAt, dto.RescheduledByUserId, dto.Reason);
+
+        if (!result.Success)
+            return BadRequest(new { Errors = result.Errors });
+
+        return Ok(result.Appointment);
+    }
+
+    // GET: api/appointments/availability
+    [HttpGet("availability")]
+    [Authorize(Policy = "CanManageAppointments")]
+    public async Task<ActionResult<AvailabilityResult>> GetAvailability(
+        [FromQuery] Guid clinicId,
+        [FromQuery] Guid doctorId,
+        [FromQuery] DateTime date,
+        [FromQuery] int durationMinutes = 30)
+    {
+        var validation = ValidateClinicAccess(clinicId);
+        if (validation != null) return validation;
+
+        var result = await _appointmentService.GetAvailabilityAsync(clinicId, doctorId, date, durationMinutes);
+
+        if (!result.Success)
+            return BadRequest(new { Errors = result.Errors });
+
+        return Ok(result);
+    }
+
+    // GET: api/doctors/{id}/schedule
+    [HttpGet("doctors/{doctorId:guid}/schedule")]
+    [Authorize(Policy = "CanManageSchedules")]
+    public async Task<ActionResult<List<DoctorSchedule>>> GetDoctorSchedule(Guid doctorId)
+    {
+        var doctor = await _context.Users.FindAsync(doctorId);
+        if (doctor == null) return NotFound();
+
+        var validation = ValidateClinicAccess(doctor.ClinicId ?? Guid.Empty);
+        if (validation != null) return validation;
+
+        var schedule = await _appointmentService.GetDoctorScheduleAsync(doctorId);
+        return Ok(schedule);
+    }
 }
 
 // DTOs
@@ -294,4 +349,23 @@ public record MarkNoShowDto(
 
 public record UnblockPatientDto(
     Guid UnblockedByUserId
+);
+
+public record RescheduleAppointmentDto(
+    DateTime NewStartAt,
+    DateTime NewEndAt,
+    Guid RescheduledByUserId,
+    string? Reason
+);
+
+public record AvailabilityResult(
+    bool Success,
+    List<TimeSlotDto> Slots,
+    List<string> Errors
+);
+
+public record TimeSlotDto(
+    DateTime StartAt,
+    DateTime EndAt,
+    bool IsAvailable
 );

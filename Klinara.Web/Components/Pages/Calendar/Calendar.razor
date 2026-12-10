@@ -1,0 +1,229 @@
+@page "/calendar"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = "CanManageAppointments")]
+@implements IDisposable
+@inject ICalendarService CalendarService
+@inject CalendarStateService CalendarState
+@inject ITimeZoneService TimeZoneService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Agenda Médica</PageTitle>
+
+<div class="calendar-page">
+    <div class="cal-header">
+        <div class="cal-title">
+            <h1>Agenda Médica</h1>
+            <div class="cal-subtitle">@GetPeriodLabel()</div>
+        </div>
+        <div class="cal-nav">
+            <button class="cal-nav-btn" @onclick="NavigatePrevious" aria-label="Período anterior"><i class="bi bi-chevron-left"></i></button>
+            <button class="cal-nav-btn cal-today-btn" @onclick="GoToToday" aria-label="Ir a hoy">Hoy</button>
+            <button class="cal-nav-btn" @onclick="NavigateNext" aria-label="Período siguiente"><i class="bi bi-chevron-right"></i></button>
+        </div>
+        <div class="cal-view-switcher" role="group" aria-label="Vista de calendario">
+            @foreach (var view in Enum.GetValues<CalendarView>())
+            {
+                <button type="button" class="cal-view-btn @(CalendarState.CurrentView == view ? "active" : "")"
+                        aria-pressed="@(CalendarState.CurrentView == view)" @onclick="() => SetView(view)">
+                    @ViewLabel(view)
+                </button>
+            }
+        </div>
+        <div class="cal-actions">
+            <button type="button" class="btn-secondary" @onclick="OpenFilters">Filtros</button>
+            <button type="button" class="btn-primary" @onclick="OpenNewEvent">Nueva cita</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(CalendarState.ErrorMessage))
+    {
+        <div class="alert alert-danger" role="alert">@CalendarState.ErrorMessage</div>
+    }
+    @if (CalendarState.IsLoading)
+    {
+        <div class="cal-empty" role="status">Cargando agenda...</div>
+    }
+    else
+    {
+        @switch (CalendarState.CurrentView)
+        {
+            case CalendarView.Month:
+                <CalendarMonthView MonthViewData="_monthData" OnEventClickCallback="OpenEditEvent" />
+                break;
+            case CalendarView.Week:
+                <CalendarWeekView WeekViewData="_weekData" OnEventClickCallback="OpenEditEvent" />
+                break;
+            case CalendarView.Day:
+                <CalendarDayView DayViewData="_dayData" OnEventClickCallback="OpenEditEvent" />
+                break;
+            case CalendarView.Year:
+                <CalendarYearView YearViewData="_yearData" />
+                break;
+        }
+    }
+</div>
+
+<FiltersDrawer IsOpen="_filtersOpen" OnClose="CloseFilters" />
+<EventModal IsOpen="_eventModalOpen" EventData="_eventToEdit" OnClose="CloseEventModal" OnSave="SaveEventAsync" />
+
+@code {
+    private MonthViewDto? _monthData;
+    private WeekViewDto? _weekData;
+    private DayViewDto? _dayData;
+    private YearViewDto? _yearData;
+    private bool _filtersOpen;
+    private bool _eventModalOpen;
+    private CalendarEventInput? _eventToEdit;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CalendarState.StateChanged += OnCalendarStateChanged;
+        await LoadCurrentViewAsync();
+    }
+
+    private async Task LoadCurrentViewAsync()
+    {
+        CalendarState.SetLoading(true);
+        CalendarState.SetError(null);
+        try
+        {
+            var clinicId = await GetClinicIdAsync();
+            var filters = CalendarState.ActiveFilters;
+            var doctorIds = filters.DoctorIds.Count == 0 ? null : filters.DoctorIds;
+            var clinicIds = filters.ClinicIds.Count == 0 ? null : filters.ClinicIds;
+            var types = filters.TypeValues.Count == 0 ? null : filters.TypeValues;
+            var localDate = TimeZoneService.ConvertFromUtc(CalendarState.CurrentDate, "America/Mexico_City");
+
+            switch (CalendarState.CurrentView)
+            {
+                case CalendarView.Month:
+                    var monthStart = new DateTime(localDate.Year, localDate.Month, 1);
+                    _monthData = await CalendarService.GetMonthViewAsync(clinicId, null,
+                        TimeZoneService.ConvertLocalToUtc(monthStart, "America/Mexico_City"), doctorIds, clinicIds, types);
+                    break;
+                case CalendarView.Week:
+                    var weekStart = localDate.Date.AddDays(-(int)localDate.DayOfWeek);
+                    _weekData = await CalendarService.GetWeekViewAsync(clinicId, null,
+                        TimeZoneService.ConvertLocalToUtc(weekStart, "America/Mexico_City"), doctorIds, clinicIds, types);
+                    break;
+                case CalendarView.Day:
+                    _dayData = await CalendarService.GetDayViewAsync(clinicId, null,
+                        TimeZoneService.ConvertLocalToUtc(localDate.Date, "America/Mexico_City"), doctorIds, clinicIds, types);
+                    break;
+                case CalendarView.Year:
+                    _yearData = await CalendarService.GetYearViewAsync(clinicId, null, localDate.Year, doctorIds, clinicIds, types);
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            CalendarState.SetError("No se pudo cargar la agenda. Intenta nuevamente.");
+        }
+        finally
+        {
+            CalendarState.SetLoading(false);
+        }
+    }
+
+    private async Task<Guid?> GetClinicIdAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (state.User.IsInRole("AdminPlataforma")) return null;
+        var claim = state.User.FindFirst("ClinicId")?.Value;
+        return Guid.TryParse(claim, out var clinicId) ? clinicId : null;
+    }
+
+    private string GetPeriodLabel()
+    {
+        var date = TimeZoneService.ConvertFromUtc(CalendarState.CurrentDate, "America/Mexico_City");
+        var culture = new System.Globalization.CultureInfo("es-MX");
+        switch (CalendarState.CurrentView)
+        {
+            case CalendarView.Month: return date.ToString("MMMM yyyy", culture);
+            case CalendarView.Week:
+                var start = date.Date.AddDays(-(int)date.DayOfWeek);
+                return $"Semana del {start:d MMM} al {start.AddDays(6):d MMM yyyy}";
+            case CalendarView.Day: return date.ToString("dddd, d 'de' MMMM 'de' yyyy", culture);
+            case CalendarView.Year: return date.Year.ToString(culture);
+            default: return string.Empty;
+        }
+    }
+
+    private static string ViewLabel(CalendarView view) => view switch
+    {
+        CalendarView.Month => "Mes",
+        CalendarView.Week => "Semana",
+        CalendarView.Day => "Día",
+        CalendarView.Year => "Año",
+        _ => view.ToString()
+    };
+
+    private void NavigatePrevious() => _ = ChangePeriodAsync(-1);
+    private void NavigateNext() => _ = ChangePeriodAsync(1);
+    private async Task ChangePeriodAsync(int direction)
+    {
+        if (direction < 0) CalendarState.NavigatePrevious(); else CalendarState.NavigateNext();
+        await LoadCurrentViewAsync();
+    }
+
+    private void GoToToday() => _ = GoToTodayAsync();
+    private async Task GoToTodayAsync()
+    {
+        CalendarState.GoToToday();
+        await LoadCurrentViewAsync();
+    }
+
+    private void SetView(CalendarView view) => _ = SetViewAsync(view);
+    private async Task SetViewAsync(CalendarView view)
+    {
+        CalendarState.SetView(view);
+        await LoadCurrentViewAsync();
+    }
+
+    private void OpenFilters() => _filtersOpen = true;
+    private void CloseFilters() => _filtersOpen = false;
+
+    private void OpenNewEvent()
+    {
+        _eventToEdit = new CalendarEventInput();
+        _eventModalOpen = true;
+    }
+
+    private Task OpenEditEvent(Guid id)
+    {
+        var appointment = _monthData?.Days.SelectMany(d => d.Events).FirstOrDefault(a => a.Id == id)
+            ?? _weekData?.Days.SelectMany(d => d.Events).FirstOrDefault(a => a.Id == id)
+            ?? _dayData?.Appointments.FirstOrDefault(a => a.Id == id);
+        _eventToEdit = appointment is null ? new CalendarEventInput { Id = id } : new CalendarEventInput
+        {
+            Id = appointment.Id,
+            Title = appointment.PatientName,
+            Type = appointment.Type,
+            DoctorId = appointment.DoctorId,
+            ClinicId = appointment.ClinicId,
+            PatientId = appointment.PatientId,
+            PatientName = appointment.PatientName,
+            Room = appointment.Room,
+            StartAt = appointment.StartAt,
+            EndAt = appointment.EndAt,
+            Notes = appointment.Notes,
+            Color = appointment.DoctorColor
+        };
+        _eventModalOpen = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveEventAsync(CalendarEventInput input)
+    {
+        // Persistencia se integra en la fase de API de citas.
+        _eventModalOpen = false;
+        await LoadCurrentViewAsync();
+    }
+
+    private void CloseEventModal() => _eventModalOpen = false;
+
+    private void OnCalendarStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => CalendarState.StateChanged -= OnCalendarStateChanged;
+}

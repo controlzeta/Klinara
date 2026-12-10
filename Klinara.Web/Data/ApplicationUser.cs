@@ -65,5 +65,11 @@ public class ApplicationUser : IdentityUser<Guid>
     /// Último login exitoso (para auditoría)
     /// </summary>
     public DateTime? LastLoginAt { get; set; }
+
+    /// <summary>
+    /// Zona horaria IANA del usuario (ej. America/Mexico_City). Null usa zona de la clínica.
+    /// </summary>
+    [MaxLength(50)]
+    public string? TimeZoneId { get; set; }
 }
 

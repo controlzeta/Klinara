@@ -1,0 +1,46 @@
+@using Klinara.Web.Services
+@implements IDisposable
+@inject CalendarStateService CalendarState
+
+<div class="cal-view-day">
+    @if (DayViewData is null)
+    {
+        <div class="cal-empty"><p>Cargando citas...</p></div>
+    }
+    else if (DayViewData.Appointments.Count == 0)
+    {
+        <div class="cal-empty">
+            <i class="bi bi-calendar-x"></i>
+            <p>No hay citas este día</p>
+        </div>
+    }
+    else
+    {
+        <div class="cal-mobile-day-list" role="list" aria-label="Citas del día">
+            @foreach (var appointment in DayViewData.Appointments)
+            {
+                <article class="cal-mobile-day-item" role="listitem">
+                    <div class="cal-mobile-day-item-header">
+                        <span class="cal-mobile-day-item-time">@appointment.StartAt.ToLocalTime().ToString("HH:mm") - @appointment.EndAt.ToLocalTime().ToString("HH:mm")</span>
+                        <span class="cal-mobile-day-item-doctor">@appointment.DoctorName</span>
+                    </div>
+                    <div class="cal-mobile-day-item-title">@appointment.PatientName</div>
+                    <div class="cal-mobile-day-item-meta">
+                        <span>@appointment.ClinicName</span>
+                        <span>@appointment.Room</span>
+                        <span>@appointment.TypeLabel</span>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public DayViewDto? DayViewData { get; set; }
+    [Parameter] public EventCallback<Guid> OnEventClickCallback { get; set; }
+
+    protected override void OnInitialized() => CalendarState.StateChanged += StateHasChanged;
+
+    public void Dispose() => CalendarState.StateChanged -= StateHasChanged;
+}

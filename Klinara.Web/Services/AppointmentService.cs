@@ -20,6 +20,11 @@ public interface IAppointmentService
     Task<List<Appointment>> GetAppointmentsByClinicAsync(Guid clinicId, DateTime? startDate = null, DateTime? endDate = null);
     Task<List<Appointment>> GetAppointmentsByDoctorAsync(Guid doctorId, DateTime? startDate = null, DateTime? endDate = null);
     Task<List<Appointment>> GetAppointmentsByPatientAsync(Guid patientId, DateTime? startDate = null, DateTime? endDate = null);
+
+    // New endpoints from Fase 7.2
+    Task<AppointmentResult> RescheduleAppointmentAsync(Guid appointmentId, DateTime newStartAt, DateTime newEndAt, Guid rescheduledByUserId, string? reason);
+    Task<AvailabilityResult> GetAvailabilityAsync(Guid clinicId, Guid doctorId, DateTime date, int durationMinutes);
+    Task<List<DoctorSchedule>> GetDoctorScheduleAsync(Guid doctorId);
 }
 
 public class AppointmentResult
@@ -28,6 +33,20 @@ public class AppointmentResult
     public Appointment? Appointment { get; set; }
     public List<string> Errors { get; set; } = new();
     public List<string> Warnings { get; set; } = new();
+}
+
+public class AvailabilityResult
+{
+    public bool Success { get; set; }
+    public List<TimeSlotDto> Slots { get; set; } = new();
+    public List<string> Errors { get; set; } = new();
+}
+
+public class TimeSlotDto
+{
+    public DateTime StartAt { get; set; }
+    public DateTime EndAt { get; set; }
+    public bool IsAvailable { get; set; }
 }
 
 public class AppointmentService : IAppointmentService
@@ -540,5 +559,201 @@ public class AppointmentService : IAppointmentService
         }
 
         await _context.SaveChangesAsync();
+    }
+
+    // New endpoints from Fase 7.2
+    public async Task<AppointmentResult> RescheduleAppointmentAsync(Guid appointmentId, DateTime newStartAt, DateTime newEndAt, Guid rescheduledByUserId, string? reason)
+    {
+        var result = new AppointmentResult();
+
+        var appointment = await _context.Appointments
+            .Include(a => a.Patient)
+            .FirstOrDefaultAsync(a => a.Id == appointmentId);
+
+        if (appointment == null)
+        {
+            result.Success = false;
+            result.Errors.Add("Cita no encontrada");
+            return result;
+        }
+
+        if (appointment.Status != AppointmentStatus.Scheduled && appointment.Status != AppointmentStatus.Confirmed)
+        {
+            result.Success = false;
+            result.Errors.Add("Solo se puede reprogramar citas programadas o confirmadas");
+            return result;
+        }
+
+        // Validate new time slot
+        var validationAppointment = new Appointment
+        {
+            Id = appointment.Id,
+            ClinicId = appointment.ClinicId,
+            DoctorId = appointment.DoctorId,
+            PatientId = appointment.PatientId,
+            StartAt = newStartAt,
+            EndAt = newEndAt
+        };
+
+        var validation = await _scheduleService.ValidateAppointmentAsync(validationAppointment, isPatientBooking: false);
+        if (!validation.IsValid)
+        {
+            result.Success = false;
+            result.Errors = validation.Errors;
+            return result;
+        }
+
+        try
+        {
+            var previousStartAt = appointment.StartAt;
+            var previousEndAt = appointment.EndAt;
+
+            appointment.StartAt = newStartAt;
+            appointment.EndAt = newEndAt;
+            appointment.UpdatedAt = DateTime.UtcNow;
+
+            // Record in history
+            _context.AppointmentHistory.Add(new AppointmentHistory
+            {
+                AppointmentId = appointment.Id,
+                FromStatus = appointment.Status,
+                ToStatus = appointment.Status,
+                Reason = $"Reprogramación: {reason ?? "Sin motivo"} (de {previousStartAt:yyyy-MM-dd HH:mm} a {newStartAt:yyyy-MM-dd HH:mm})",
+                ChangedByUserId = rescheduledByUserId,
+                At = DateTime.UtcNow
+            });
+
+            // Regenerate TimeSlot
+            await RegenerateTimeSlotForAppointmentAsync(appointment);
+
+            await _context.SaveChangesAsync();
+
+            result.Success = true;
+            result.Appointment = appointment;
+            _logger.LogInformation("Cita reprogramada: {AppointmentId} de {OldStart} a {NewStart} por {UserId}", appointmentId, previousStartAt, newStartAt, rescheduledByUserId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error reprogramando cita {AppointmentId}", appointmentId);
+            result.Success = false;
+            result.Errors.Add("Error interno al reprogramar la cita");
+        }
+
+        return result;
+    }
+
+    public async Task<AvailabilityResult> GetAvailabilityAsync(Guid clinicId, Guid doctorId, DateTime date, int durationMinutes)
+    {
+        var result = new AvailabilityResult();
+
+        try
+        {
+            // Get doctor's schedule for the day of week
+            var dayOfWeek = date.DayOfWeek;
+            var schedule = await _context.DoctorSchedules
+                .Where(s => s.ClinicId == clinicId
+                    && s.DoctorId == doctorId
+                    && s.DayOfWeek == dayOfWeek
+                    && s.IsActive
+                    && s.EffectiveFrom <= date.Date
+                    && (!s.EffectiveTo.HasValue || s.EffectiveTo.Value >= date.Date))
+                .FirstOrDefaultAsync();
+
+            if (schedule == null)
+            {
+                result.Success = true; // No schedule = no availability (empty slots)
+                return result;
+            }
+
+            // Check for clinic holidays
+            var isHoliday = await _context.ClinicHolidays
+                .AnyAsync(h => h.ClinicId == clinicId && h.Date.Date == date.Date && h.IsFullDay);
+            if (isHoliday)
+            {
+                result.Success = true;
+                return result;
+            }
+
+            // Check for doctor vacation
+            var isVacation = await _context.DoctorVacations
+                .AnyAsync(v => v.ClinicId == clinicId && v.DoctorId == doctorId && v.StartDate.Date <= date.Date && v.EndDate.Date >= date.Date);
+            if (isVacation)
+            {
+                result.Success = true;
+                return result;
+            }
+
+            // Generate time slots based on schedule
+            var slots = new List<TimeSlotDto>();
+            var currentStart = new DateTime(date.Year, date.Month, date.Day, schedule.StartTime.Hour, schedule.StartTime.Minute, 0);
+            var scheduleEnd = new DateTime(date.Year, date.Month, date.Day, schedule.EndTime.Hour, schedule.EndTime.Minute, 0);
+
+            // Handle lunch break
+            var lunchStart = schedule.LunchStart.HasValue
+                ? new DateTime(date.Year, date.Month, date.Day, schedule.LunchStart.Value.Hour, schedule.LunchStart.Value.Minute, 0)
+                : (DateTime?)null;
+            var lunchEnd = schedule.LunchEnd.HasValue
+                ? new DateTime(date.Year, date.Month, date.Day, schedule.LunchEnd.Value.Hour, schedule.LunchEnd.Value.Minute, 0)
+                : (DateTime?)null;
+
+            while (currentStart.AddMinutes(durationMinutes) <= scheduleEnd)
+            {
+                var currentEnd = currentStart.AddMinutes(durationMinutes);
+
+                // Skip if in lunch break
+                if (lunchStart.HasValue && lunchEnd.HasValue &&
+                    currentStart < lunchEnd.Value && currentEnd > lunchStart.Value)
+                {
+                    currentStart = lunchEnd.Value;
+                    continue;
+                }
+
+                // Check if slot is already booked
+                var isBooked = await _context.TimeSlots
+                    .AnyAsync(s => s.ClinicId == clinicId
+                        && s.DoctorId == doctorId
+                        && s.StartAt < currentEnd
+                        && s.EndAt > currentStart
+                        && s.IsBooked
+                        && s.AppointmentId != null);
+
+                // Check if slot is blocked
+                var isBlocked = await _context.TimeSlots
+                    .AnyAsync(s => s.ClinicId == clinicId
+                        && s.DoctorId == doctorId
+                        && s.StartAt < currentEnd
+                        && s.EndAt > currentStart
+                        && s.IsBlocked);
+
+                slots.Add(new TimeSlotDto
+                {
+                    StartAt = currentStart,
+                    EndAt = currentEnd,
+                    IsAvailable = !isBooked && !isBlocked
+                });
+
+                currentStart = currentStart.AddMinutes(schedule.SlotDurationMinutes);
+            }
+
+            result.Success = true;
+            result.Slots = slots;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error obteniendo disponibilidad para doctor {DoctorId} en {Date}", doctorId, date);
+            result.Success = false;
+            result.Errors.Add("Error interno al obtener disponibilidad");
+        }
+
+        return result;
+    }
+
+    public async Task<List<DoctorSchedule>> GetDoctorScheduleAsync(Guid doctorId)
+    {
+        return await _context.DoctorSchedules
+            .Where(s => s.DoctorId == doctorId && s.IsActive)
+            .OrderBy(s => s.DayOfWeek)
+            .ThenBy(s => s.StartTime)
+            .ToListAsync();
     }
 }
