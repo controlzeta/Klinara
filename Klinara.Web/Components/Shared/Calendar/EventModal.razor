@@ -3,74 +3,195 @@
 
 @if (IsOpen)
 {
-    <div class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="calendar-event-title">
-        <div class="modal">
-            <div class="modal-handle" aria-hidden="true"></div>
-            <div class="modal-header">
-                <h2 class="modal-title" id="calendar-event-title">@(EventData?.Id is null ? "Nueva cita" : "Editar cita")</h2>
-                <button type="button" class="modal-close" aria-label="Cerrar" @onclick="CloseAsync"><i class="bi bi-x-lg"></i></button>
-            </div>
-            <form class="modal-body" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
-                <label class="event-form-label" for="event-title">Título</label>
-                <input id="event-title" class="event-form-input" @bind="_model.Title" required />
-
-                <label class="event-form-label" for="event-type">Tipo</label>
-                <InputSelect id="event-type" class="event-form-select" @bind-Value="_model.Type">
-                    @foreach (var type in Enum.GetValues<AppointmentType>())
+    <div class="cal-event-overlay" role="dialog" aria-modal="true" aria-labelledby="calendar-event-title" @onclick="CloseAsync">
+        <section class="cal-event-dialog" @onclick:stopPropagation="true">
+            <header class="cal-event-modal-header">
+                <div>
+                    <span class="cal-event-eyebrow">Gestión de citas</span>
+                    <h2 id="calendar-event-title">@(EventData?.Id.HasValue == true ? "Editar cita" : "Nueva cita")</h2>
+                    @if (EventData?.Id.HasValue == true)
                     {
-                        <option value="@type">@type</option>
+                        <span class="cal-event-status">@_model.Status</span>
                     }
-                </InputSelect>
+                </div>
+                <button type="button" class="cal-event-close" aria-label="Cerrar" @onclick="CloseAsync">×</button>
+            </header>
 
-                <div class="event-form-row">
-                    <div>
-                        <label class="event-form-label" for="event-start">Inicio</label>
-                        <InputDate id="event-start" class="event-form-input" Type="InputDateType.DateTimeLocal" @bind-Value="_model.StartAt" />
+            <EditForm Model="_model" OnValidSubmit="SaveAsync" class="cal-event-form">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage) || !string.IsNullOrWhiteSpace(_validationError))
+                {
+                    <div class="cal-event-error" role="alert">
+                        @(!string.IsNullOrWhiteSpace(_validationError) ? _validationError : ErrorMessage)
                     </div>
-                    <div>
-                        <label class="event-form-label" for="event-end">Fin</label>
-                        <InputDate id="event-end" class="event-form-input" Type="InputDateType.DateTimeLocal" @bind-Value="_model.EndAt" />
+                }
+
+                <div class="cal-event-fields">
+                    @if (AllowClinicSelection)
+                    {
+                        <div class="cal-event-field">
+                            <label for="event-clinic">Clínica</label>
+                            <select id="event-clinic" class="cal-event-input" value="@_model.ClinicId" @onchange="OnClinicChanged" required>
+                                <option value="">Selecciona una clínica</option>
+                                @foreach (var clinic in Clinics)
+                                {
+                                    <option value="@clinic.Id">@clinic.Name</option>
+                                }
+                            </select>
+                            <ValidationMessage For="() => _model.ClinicId" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="cal-event-field">
+                            <label>Clínica</label>
+                            <div class="cal-event-readonly">@SelectedClinicName</div>
+                        </div>
+                    }
+
+                    <div class="cal-event-field">
+                        <label for="event-patient">Paciente</label>
+                        <InputSelect id="event-patient" TValue="Guid?" class="cal-event-input" @bind-Value="_model.PatientId">
+                            <option value="">Selecciona un paciente</option>
+                            @foreach (var patient in Patients.Where(item => item.ClinicId == _model.ClinicId))
+                            {
+                                <option value="@patient.Id">@patient.FullName @(patient.IsBlocked ? "(Bloqueado)" : "")</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _model.PatientId" />
+                    </div>
+
+                    <div class="cal-event-field">
+                        <label for="event-doctor">Doctor</label>
+                        <InputSelect id="event-doctor" TValue="Guid?" class="cal-event-input" @bind-Value="_model.DoctorId">
+                            <option value="">Selecciona un doctor</option>
+                            @foreach (var doctor in Doctors.Where(item => item.ClinicId == _model.ClinicId))
+                            {
+                                <option value="@doctor.Id">@doctor.UserName</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _model.DoctorId" />
+                    </div>
+
+                    <div class="cal-event-row">
+                        <div class="cal-event-field">
+                            <label for="event-start">Inicio</label>
+                            <InputDate id="event-start" TValue="DateTime" Type="InputDateType.DateTimeLocal" class="cal-event-input" @bind-Value="_model.StartAt" />
+                        </div>
+                        <div class="cal-event-field">
+                            <label for="event-end">Fin</label>
+                            <InputDate id="event-end" TValue="DateTime" Type="InputDateType.DateTimeLocal" class="cal-event-input" @bind-Value="_model.EndAt" />
+                        </div>
+                    </div>
+
+                    <div class="cal-event-row">
+                        <div class="cal-event-field">
+                            <label for="event-type">Tipo de cita</label>
+                            <InputSelect id="event-type" TValue="AppointmentType" class="cal-event-input" @bind-Value="_model.Type">
+                                @foreach (var type in Enum.GetValues<AppointmentType>())
+                                {
+                                    <option value="@type">@TypeLabel(type)</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="cal-event-field">
+                            <label for="event-room">Consultorio</label>
+                            <InputText id="event-room" class="cal-event-input" @bind-Value="_model.Room" maxlength="100" />
+                        </div>
+                    </div>
+
+                    <div class="cal-event-field">
+                        <label for="event-notes">Notas</label>
+                        <InputTextArea id="event-notes" class="cal-event-input cal-event-textarea" @bind-Value="_model.Notes" maxlength="500" />
                     </div>
                 </div>
 
-                <label class="event-form-label" for="event-room">Consultorio</label>
-                <input id="event-room" class="event-form-input" @bind="_model.Room" />
-
-                <label class="event-form-label" for="event-notes">Notas</label>
-                <textarea id="event-notes" class="event-form-textarea" @bind="_model.Notes"></textarea>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn-secondary" @onclick="CloseAsync">Cancelar</button>
-                    <button type="submit" class="btn-primary">Guardar</button>
-                </div>
-            </form>
-        </div>
+                <footer class="cal-event-modal-footer">
+                    @if (EventData?.Id is Guid appointmentId && (_model.Status == AppointmentStatus.Scheduled || _model.Status == AppointmentStatus.Confirmed))
+                    {
+                        <div class="cal-event-management-actions">
+                            <button type="button" class="cal-event-danger-link" @onclick="() => CancelAppointmentAsync(appointmentId)">Cancelar cita</button>
+                            <button type="button" class="cal-event-warning-link" @onclick="() => MarkNoShowAsync(appointmentId)">Marcar No-Show</button>
+                        </div>
+                    }
+                    <div class="cal-event-primary-actions">
+                        <button type="button" class="cal-event-secondary-button" @onclick="CloseAsync">Cerrar</button>
+                        <button type="submit" class="cal-event-save-button" disabled="@IsSaving">
+                            @(IsSaving ? "Guardando…" : EventData?.Id.HasValue == true ? "Guardar cambios" : "Crear cita")
+                        </button>
+                    </div>
+                </footer>
+            </EditForm>
+        </section>
     </div>
 }
 
 @code {
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public CalendarEventInput? EventData { get; set; }
+    [Parameter] public IReadOnlyList<Clinic> Clinics { get; set; } = Array.Empty<Clinic>();
+    [Parameter] public IReadOnlyList<ApplicationUser> Doctors { get; set; } = Array.Empty<ApplicationUser>();
+    [Parameter] public IReadOnlyList<Patient> Patients { get; set; } = Array.Empty<Patient>();
+    [Parameter] public bool AllowClinicSelection { get; set; }
+    [Parameter] public bool IsSaving { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<CalendarEventInput> OnSave { get; set; }
+    [Parameter] public EventCallback<Guid> OnCancel { get; set; }
+    [Parameter] public EventCallback<Guid> OnNoShow { get; set; }
 
     private CalendarEventInput _model = new();
+    private CalendarEventInput? _loadedEventData;
+    private bool _wasOpen;
+    private string? _validationError;
+
+    private string SelectedClinicName => Clinics.FirstOrDefault(clinic => clinic.Id == _model.ClinicId)?.Name ?? "Clínica";
 
     protected override void OnParametersSet()
     {
-        if (IsOpen)
+        if (IsOpen && (!_wasOpen || !ReferenceEquals(EventData, _loadedEventData)))
+        {
             _model = EventData is null ? new CalendarEventInput() : Copy(EventData);
+            _loadedEventData = EventData;
+            _validationError = null;
+        }
+        _wasOpen = IsOpen;
+    }
+
+    private void OnClinicChanged(ChangeEventArgs args)
+    {
+        _model.ClinicId = Guid.TryParse(args.Value?.ToString(), out var clinicId) ? clinicId : null;
+        if (_model.DoctorId.HasValue && !Doctors.Any(doctor => doctor.Id == _model.DoctorId && doctor.ClinicId == _model.ClinicId))
+            _model.DoctorId = null;
+        if (_model.PatientId.HasValue && !Patients.Any(patient => patient.Id == _model.PatientId && patient.ClinicId == _model.ClinicId))
+            _model.PatientId = null;
     }
 
     private async Task SaveAsync()
     {
+        _validationError = null;
         if (_model.StartAt >= _model.EndAt)
+        {
+            _validationError = "La hora de inicio debe ser anterior a la hora de fin.";
             return;
+        }
         await OnSave.InvokeAsync(_model);
-        await OnClose.InvokeAsync();
     }
 
+    private Task CancelAppointmentAsync(Guid appointmentId) => OnCancel.InvokeAsync(appointmentId);
+    private Task MarkNoShowAsync(Guid appointmentId) => OnNoShow.InvokeAsync(appointmentId);
     private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private static string TypeLabel(AppointmentType type) => type switch
+    {
+        AppointmentType.FirstVisit => "Primera vez",
+        AppointmentType.FollowUp => "Seguimiento / control",
+        AppointmentType.Procedure => "Procedimiento",
+        AppointmentType.Telemedicine => "Telemedicina",
+        AppointmentType.Emergency => "Urgencia",
+        _ => type.ToString()
+    };
 
     private static CalendarEventInput Copy(CalendarEventInput source) => new()
     {
@@ -85,6 +206,7 @@
         StartAt = source.StartAt,
         EndAt = source.EndAt,
         Color = source.Color,
-        Notes = source.Notes
+        Notes = source.Notes,
+        Status = source.Status
     };
 }

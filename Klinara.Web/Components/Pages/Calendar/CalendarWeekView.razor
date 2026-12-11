@@ -7,9 +7,9 @@
 @implements IDisposable
 
 <div class="cal-view-week">
-    <div class="cal-week-grid" role="grid" aria-label="Calendario semanal">
-        <!-- Time column header (empty corner) -->
-        <div class="cal-week-time-col" style="grid-row: 1 / span @(WeekViewData?.TimeSlots.Count + 1 ?? 1);"></div>
+    <div class="cal-week-grid" role="grid" aria-label="Calendario semanal" style="--cal-slot-count: @(WeekViewData?.TimeSlots.Count ?? 36);">
+        <!-- Esquina superior izquierda -->
+        <div class="cal-week-time-col" aria-hidden="true"></div>
 
         <!-- Day Headers -->
         @if (WeekViewData?.Days != null)
@@ -51,16 +51,13 @@
         }
 
         <!-- Day Cells with Events -->
-        @if (WeekViewData?.Days != null)
+        @if (WeekViewData is not null)
         {
-            @foreach (var day in WeekViewData.Days)
+            @for (var dayIndex = 0; dayIndex < (WeekViewData?.Days?.Count ?? 0); dayIndex++)
             {
-                <div class="cal-week-day-col @GetDayColClasses(day)" data-date="@day.DateUtc.ToString("yyyy-MM-dd")" role="gridcell">
-                    <div class="cal-week-day-header">
-                        <div class="dow">@day.DayOfWeek</div>
-                        <div class="dom">@day.DayNumber</div>
-                    </div>
-
+                var day = WeekViewData!.Days[dayIndex];
+                <div class="cal-week-day-col @GetDayColClasses(day)" data-date="@day.DateUtc.ToString("yyyy-MM-dd")" role="gridcell"
+                     style="grid-column: @(dayIndex + 2); grid-row: 2 / span @(WeekViewData.TimeSlots.Count);">
                     @foreach (var evt in day.Events)
                     {
                         <EventInWeekGrid Event="evt" DayStartUtc="day.DateUtc" TimeSlots="WeekViewData?.TimeSlots ?? new()" />

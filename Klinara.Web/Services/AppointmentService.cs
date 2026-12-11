@@ -200,6 +200,7 @@ public class AppointmentService : IAppointmentService
             existing.DoctorId = appointment.DoctorId;
             existing.Notes = appointment.Notes;
             existing.Type = appointment.Type;
+            existing.Room = appointment.Room;
             existing.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();

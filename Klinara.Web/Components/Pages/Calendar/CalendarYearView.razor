@@ -10,6 +10,7 @@
         <div class="cal-year-grid">
             @foreach (var month in YearViewData.Months)
             {
+                var firstDayOffset = (int)new DateTime(YearViewData.Year, month.Month, 1).DayOfWeek;
                 <section class="cal-mini-month" aria-label="@month.MonthName, @YearViewData.Year">
                     <header class="cal-mini-month-header">
                         <h3>@month.MonthName</h3>
@@ -20,10 +21,15 @@
                         {
                             <span class="cal-mini-day-header">@label</span>
                         }
+                        @for (var offset = 0; offset < firstDayOffset; offset++)
+                        {
+                            <span class="cal-mini-day-empty" aria-hidden="true"></span>
+                        }
                         @for (var day = 1; day <= DateTime.DaysInMonth(YearViewData.Year, month.Month); day++)
                         {
                             var count = month.EventsByDay.TryGetValue(day, out var total) ? total : 0;
-                            <button type="button" class="cal-mini-day @(count > 0 ? "has-event" : "")"
+                            var isToday = YearViewData.Year == DateTime.Today.Year && month.Month == DateTime.Today.Month && day == DateTime.Today.Day;
+                            <button type="button" class="cal-mini-day @(count > 0 ? "has-event" : "") @(isToday ? "today" : "")"
                                     aria-label="@day @month.MonthName: @count citas" title="@count citas">
                                 @day
                             </button>

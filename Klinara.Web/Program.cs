@@ -88,6 +88,7 @@ builder.Services.AddScoped<ITimeZoneService, TimeZoneService>();
 builder.Services.AddScoped<IRecurrenceService, RecurrenceService>();
 builder.Services.AddScoped<ICalendarService, CalendarService>();
 builder.Services.AddScoped<CalendarStateService>();
+builder.Services.AddScoped<CalendarAppointmentWorkflow>();
 
 // Patient Portal services
 builder.Services.AddScoped<IPatientTokenService, PatientTokenService>();

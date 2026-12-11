@@ -3,10 +3,18 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Policy = "CanManageAppointments")]
 @implements IDisposable
+@using Klinara.Web.Authorization
+@using Klinara.Web.Data
+@using Klinara.Web.Services
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
 @inject ICalendarService CalendarService
 @inject CalendarStateService CalendarState
 @inject ITimeZoneService TimeZoneService
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ApplicationDbContext DbContext
+@inject UserManager<ApplicationUser> UserManager
+@inject CalendarAppointmentWorkflow AppointmentWorkflow
 
 <PageTitle>Agenda Médica</PageTitle>
 
@@ -65,7 +73,18 @@
 </div>
 
 <FiltersDrawer IsOpen="_filtersOpen" OnClose="CloseFilters" />
-<EventModal IsOpen="_eventModalOpen" EventData="_eventToEdit" OnClose="CloseEventModal" OnSave="SaveEventAsync" />
+<EventModal IsOpen="_eventModalOpen"
+            EventData="_eventToEdit"
+            Clinics="_availableClinics"
+            Doctors="_availableDoctors"
+            Patients="_availablePatients"
+            AllowClinicSelection="_isPlatformAdmin"
+            IsSaving="_isSavingEvent"
+            ErrorMessage="_eventError"
+            OnClose="CloseEventModal"
+            OnSave="SaveEventAsync"
+            OnCancel="CancelEventAsync"
+            OnNoShow="MarkNoShowAsync" />
 
 @code {
     private MonthViewDto? _monthData;
@@ -74,12 +93,50 @@
     private YearViewDto? _yearData;
     private bool _filtersOpen;
     private bool _eventModalOpen;
+    private bool _isSavingEvent;
+    private bool _isPlatformAdmin;
+    private Guid? _currentClinicId;
+    private Guid _currentUserId;
+    private string? _eventError;
+    private List<Clinic> _availableClinics = new();
+    private List<ApplicationUser> _availableDoctors = new();
+    private List<Patient> _availablePatients = new();
     private CalendarEventInput? _eventToEdit;
 
     protected override async Task OnInitializedAsync()
     {
         CalendarState.StateChanged += OnCalendarStateChanged;
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        _isPlatformAdmin = user.IsInRole(KlinaraRoles.PlatformAdmin);
+        Guid.TryParse(user.FindFirst("ClinicId")?.Value, out var clinicId);
+        _currentClinicId = clinicId == Guid.Empty ? null : clinicId;
+        Guid.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out _currentUserId);
+
+        await LoadAppointmentOptionsAsync();
         await LoadCurrentViewAsync();
+    }
+
+    private async Task LoadAppointmentOptionsAsync()
+    {
+        var clinicsQuery = DbContext.Clinics.AsNoTracking().Where(clinic => clinic.IsActive);
+        if (!_isPlatformAdmin && _currentClinicId.HasValue)
+            clinicsQuery = clinicsQuery.Where(clinic => clinic.Id == _currentClinicId.Value);
+        _availableClinics = await clinicsQuery.OrderBy(clinic => clinic.Name).ToListAsync();
+
+        var clinicIds = _availableClinics.Select(clinic => clinic.Id).ToList();
+        _availablePatients = clinicIds.Count == 0
+            ? new List<Patient>()
+            : await DbContext.Patients.AsNoTracking()
+                .Where(patient => clinicIds.Contains(patient.ClinicId))
+                .OrderBy(patient => patient.FullName)
+                .ToListAsync();
+
+        var doctors = await UserManager.GetUsersInRoleAsync(KlinaraRoles.Doctor);
+        _availableDoctors = doctors
+            .Where(doctor => doctor.ClinicId.HasValue && clinicIds.Contains(doctor.ClinicId.Value))
+            .OrderBy(doctor => doctor.UserName)
+            .ToList();
     }
 
     private async Task LoadCurrentViewAsync()
@@ -126,13 +183,7 @@
         }
     }
 
-    private async Task<Guid?> GetClinicIdAsync()
-    {
-        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        if (state.User.IsInRole("AdminPlataforma")) return null;
-        var claim = state.User.FindFirst("ClinicId")?.Value;
-        return Guid.TryParse(claim, out var clinicId) ? clinicId : null;
-    }
+    private Task<Guid?> GetClinicIdAsync() => Task.FromResult(_isPlatformAdmin ? null : _currentClinicId);
 
     private string GetPeriodLabel()
     {
@@ -186,16 +237,35 @@
 
     private void OpenNewEvent()
     {
-        _eventToEdit = new CalendarEventInput();
+        var startAt = TimeZoneService.ConvertFromUtc(DateTime.UtcNow.AddDays(1), "America/Mexico_City").Date.AddHours(10);
+        _eventError = null;
+        _eventToEdit = new CalendarEventInput
+        {
+            ClinicId = _currentClinicId ?? _availableClinics.FirstOrDefault()?.Id,
+            StartAt = startAt,
+            EndAt = startAt.AddMinutes(30),
+            Type = AppointmentType.FollowUp
+        };
         _eventModalOpen = true;
     }
 
     private Task OpenEditEvent(Guid id)
     {
-        var appointment = _monthData?.Days.SelectMany(d => d.Events).FirstOrDefault(a => a.Id == id)
-            ?? _weekData?.Days.SelectMany(d => d.Events).FirstOrDefault(a => a.Id == id)
-            ?? _dayData?.Appointments.FirstOrDefault(a => a.Id == id);
-        _eventToEdit = appointment is null ? new CalendarEventInput { Id = id } : new CalendarEventInput
+        var appointment = _monthData?.Days.SelectMany(day => day.Events).FirstOrDefault(item => item.Id == id)
+            ?? _weekData?.Days.SelectMany(day => day.Events).FirstOrDefault(item => item.Id == id)
+            ?? _dayData?.Appointments.FirstOrDefault(item => item.Id == id);
+        if (appointment == null)
+        {
+            _eventError = "No se encontró la cita seleccionada. Actualiza la agenda e inténtalo de nuevo.";
+            return Task.CompletedTask;
+        }
+
+        var clinic = _availableClinics.FirstOrDefault(item => item.Id == appointment.ClinicId);
+        var timeZoneId = clinic == null ? "America/Mexico_City" : TimeZoneService.GetClinicTimeZoneId(clinic);
+        var startUtc = DateTime.SpecifyKind(appointment.StartAt, DateTimeKind.Utc);
+        var endUtc = DateTime.SpecifyKind(appointment.EndAt, DateTimeKind.Utc);
+        _eventError = null;
+        _eventToEdit = new CalendarEventInput
         {
             Id = appointment.Id,
             Title = appointment.PatientName,
@@ -205,10 +275,11 @@
             PatientId = appointment.PatientId,
             PatientName = appointment.PatientName,
             Room = appointment.Room,
-            StartAt = appointment.StartAt,
-            EndAt = appointment.EndAt,
+            StartAt = TimeZoneService.ConvertFromUtc(startUtc, timeZoneId),
+            EndAt = TimeZoneService.ConvertFromUtc(endUtc, timeZoneId),
             Notes = appointment.Notes,
-            Color = appointment.DoctorColor
+            Color = appointment.DoctorColor,
+            Status = appointment.Status
         };
         _eventModalOpen = true;
         return Task.CompletedTask;
@@ -216,12 +287,66 @@
 
     private async Task SaveEventAsync(CalendarEventInput input)
     {
-        // Persistencia se integra en la fase de API de citas.
+        _isSavingEvent = true;
+        _eventError = null;
+        try
+        {
+            var result = await AppointmentWorkflow.SaveAsync(input, _currentUserId, _currentClinicId, _isPlatformAdmin);
+            if (!result.Success)
+            {
+                _eventError = string.Join(" ", result.Errors);
+                return;
+            }
+
+            _eventModalOpen = false;
+            _eventToEdit = null;
+            await LoadCurrentViewAsync();
+        }
+        catch (Exception)
+        {
+            _eventError = "No se pudo guardar la cita. Verifica los datos e inténtalo nuevamente.";
+        }
+        finally
+        {
+            _isSavingEvent = false;
+        }
+    }
+
+    private async Task CancelEventAsync(Guid appointmentId)
+    {
+        _eventError = null;
+        var result = await AppointmentWorkflow.CancelAsync(appointmentId, _currentUserId, _currentClinicId, _isPlatformAdmin);
+        if (!result.Success)
+        {
+            _eventError = string.Join(" ", result.Errors);
+            return;
+        }
+
         _eventModalOpen = false;
+        _eventToEdit = null;
         await LoadCurrentViewAsync();
     }
 
-    private void CloseEventModal() => _eventModalOpen = false;
+    private async Task MarkNoShowAsync(Guid appointmentId)
+    {
+        _eventError = null;
+        var result = await AppointmentWorkflow.MarkNoShowAsync(appointmentId, _currentUserId, _currentClinicId, _isPlatformAdmin);
+        if (!result.Success)
+        {
+            _eventError = string.Join(" ", result.Errors);
+            return;
+        }
+
+        _eventModalOpen = false;
+        _eventToEdit = null;
+        await LoadCurrentViewAsync();
+    }
+
+    private void CloseEventModal()
+    {
+        _eventModalOpen = false;
+        _eventError = null;
+    }
 
     private void OnCalendarStateChanged() => _ = InvokeAsync(StateHasChanged);
 
