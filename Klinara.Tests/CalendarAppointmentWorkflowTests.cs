@@ -31,7 +31,7 @@ public class CalendarAppointmentWorkflowTests
             .Callback<Appointment, bool>((appointment, _) => captured = appointment)
             .ReturnsAsync(new AppointmentResult { Success = true });
         var timeZones = CreateTimeZoneService();
-        var workflow = new CalendarAppointmentWorkflow(context, appointmentService.Object, timeZones.Object);
+        var workflow = new CalendarAppointmentWorkflow(context, appointmentService.Object, Mock.Of<IScheduleService>(), timeZones.Object);
         var localStart = new DateTime(2030, 5, 6, 10, 0, 0, DateTimeKind.Unspecified);
         var input = new CalendarEventInput
         {
@@ -65,6 +65,7 @@ public class CalendarAppointmentWorkflowTests
         var workflow = new CalendarAppointmentWorkflow(
             context,
             Mock.Of<IAppointmentService>(),
+            Mock.Of<IScheduleService>(),
             CreateTimeZoneService().Object);
         var input = new CalendarEventInput
         {
@@ -90,7 +91,7 @@ public class CalendarAppointmentWorkflowTests
         context.AddRange(clinic, appointment);
         await context.SaveChangesAsync();
         var appointmentService = new Mock<IAppointmentService>();
-        var workflow = new CalendarAppointmentWorkflow(context, appointmentService.Object, CreateTimeZoneService().Object);
+        var workflow = new CalendarAppointmentWorkflow(context, appointmentService.Object, Mock.Of<IScheduleService>(), CreateTimeZoneService().Object);
 
         var result = await workflow.CancelAsync(appointment.Id, Guid.NewGuid(), Guid.NewGuid(), isPlatformAdmin: false);
 
@@ -107,7 +108,7 @@ public class CalendarAppointmentWorkflowTests
         context.AddRange(clinic, appointment);
         await context.SaveChangesAsync();
         var appointmentService = new Mock<IAppointmentService>();
-        var workflow = new CalendarAppointmentWorkflow(context, appointmentService.Object, CreateTimeZoneService().Object);
+        var workflow = new CalendarAppointmentWorkflow(context, appointmentService.Object, Mock.Of<IScheduleService>(), CreateTimeZoneService().Object);
 
         var result = await workflow.MarkNoShowAsync(appointment.Id, Guid.NewGuid(), Guid.NewGuid(), isPlatformAdmin: false);
 

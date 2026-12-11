@@ -3,6 +3,13 @@ using Klinara.Web.Data;
 
 namespace Klinara.Web.Services;
 
+public sealed record CalendarTentativeSlot(DateTime StartAt, DateTime EndAt);
+
+public sealed record CalendarAvailabilityResult(IReadOnlyList<CalendarTentativeSlot> Slots, string? Error)
+{
+    public static CalendarAvailabilityResult Failure(string error) => new(Array.Empty<CalendarTentativeSlot>(), error);
+}
+
 public sealed class CalendarEventInput
 {
     public Guid? Id { get; set; }

@@ -11,6 +11,7 @@ namespace Klinara.Web.Services;
 public interface IScheduleService
 {
     Task<ScheduleValidationResult> ValidateAppointmentAsync(Appointment appointment, bool isPatientBooking = false);
+    Task<List<TimeSlot>> GetAvailableTentativeSlotsAsync(Guid clinicId, Guid doctorId, DateTime clinicLocalDate, int durationMinutes, Guid? excludeAppointmentId = null);
     Task<List<TimeSlot>> GenerateSlotsForPeriodAsync(Guid clinicId, Guid doctorId, DateTime startDate, DateTime endDate);
     Task<bool> IsSlotAvailableAsync(Guid clinicId, Guid doctorId, DateTime startAt, DateTime endAt, Guid? excludeAppointmentId = null);
     Task<List<DoctorSchedule>> GetDoctorSchedulesAsync(Guid clinicId, Guid doctorId, DateTime? effectiveAt = null);
@@ -199,6 +200,130 @@ public class ScheduleService : IScheduleService
 
         result.IsValid = true;
         return result;
+    }
+
+    public async Task<List<TimeSlot>> GetAvailableTentativeSlotsAsync(
+        Guid clinicId,
+        Guid doctorId,
+        DateTime clinicLocalDate,
+        int durationMinutes,
+        Guid? excludeAppointmentId = null)
+    {
+        var suggestions = new List<TimeSlot>();
+        if (durationMinutes < 15 || durationMinutes > 24 * 60)
+            return suggestions;
+
+        var clinic = await _context.Clinics.FindAsync(clinicId);
+        if (clinic is null || !clinic.IsActive)
+            return suggestions;
+
+        var doctorExists = await _context.Users.AnyAsync(user =>
+            user.Id == doctorId && user.ClinicId == clinicId && user.IsActive);
+        if (!doctorExists)
+            return suggestions;
+
+        TimeZoneInfo clinicTimeZone;
+        try
+        {
+            clinicTimeZone = clinic.TimeZone;
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            clinicTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City");
+        }
+        catch (InvalidTimeZoneException)
+        {
+            clinicTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City");
+        }
+
+        var localDate = DateTime.SpecifyKind(clinicLocalDate.Date, DateTimeKind.Unspecified);
+        var schedules = await GetDoctorSchedulesAsync(clinicId, doctorId, localDate);
+        if (schedules.Count == 0
+            || await IsClinicHolidayAsync(clinicId, localDate)
+            || await IsDoctorOnVacationAsync(doctorId, localDate))
+            return suggestions;
+
+        var dayStartUtc = TimeZoneInfo.ConvertTimeToUtc(localDate, clinicTimeZone);
+        var dayEndUtc = TimeZoneInfo.ConvertTimeToUtc(localDate.AddDays(1), clinicTimeZone);
+        var appointments = await _context.Appointments
+            .Where(appointment => appointment.ClinicId == clinicId
+                && appointment.DoctorId == doctorId
+                && (excludeAppointmentId == null || appointment.Id != excludeAppointmentId.Value)
+                && appointment.Status != AppointmentStatus.CancelledByPatient
+                && appointment.Status != AppointmentStatus.CancelledByStaff
+                && appointment.StartAt < dayEndUtc
+                && appointment.EndAt > dayStartUtc)
+            .Select(appointment => new { appointment.StartAt, appointment.EndAt })
+            .ToListAsync();
+        var reservedSlots = await _context.TimeSlots
+            .Where(slot => slot.ClinicId == clinicId
+                && slot.DoctorId == doctorId
+                && slot.StartAt < dayEndUtc
+                && slot.EndAt > dayStartUtc
+                && (slot.IsBlocked || (slot.IsBooked
+                    && (excludeAppointmentId == null || slot.AppointmentId != excludeAppointmentId.Value))))
+            .Select(slot => new { slot.StartAt, slot.EndAt })
+            .ToListAsync();
+
+        var duration = TimeSpan.FromMinutes(durationMinutes);
+        var nowUtc = DateTime.UtcNow;
+        foreach (var schedule in schedules.Where(schedule => schedule.DayOfWeek == localDate.DayOfWeek))
+        {
+            var stepMinutes = schedule.SlotDurationMinutes > 0 ? schedule.SlotDurationMinutes : 30;
+            var step = TimeSpan.FromMinutes(stepMinutes);
+            var candidateStartLocal = localDate.Add(schedule.StartTime.ToTimeSpan());
+            var scheduleEndLocal = localDate.Add(schedule.EndTime.ToTimeSpan());
+
+            while (candidateStartLocal.Add(duration) <= scheduleEndLocal)
+            {
+                var candidateEndLocal = candidateStartLocal.Add(duration);
+                var overlapsLunch = schedule.LunchStart.HasValue && schedule.LunchEnd.HasValue
+                    && candidateStartLocal.TimeOfDay < schedule.LunchEnd.Value.ToTimeSpan()
+                    && candidateEndLocal.TimeOfDay > schedule.LunchStart.Value.ToTimeSpan();
+
+                if (!overlapsLunch)
+                {
+                    DateTime startUtc;
+                    DateTime endUtc;
+                    try
+                    {
+                        startUtc = TimeZoneInfo.ConvertTimeToUtc(candidateStartLocal, clinicTimeZone);
+                        endUtc = TimeZoneInfo.ConvertTimeToUtc(candidateEndLocal, clinicTimeZone);
+                    }
+                    catch (ArgumentException)
+                    {
+                        candidateStartLocal = candidateStartLocal.Add(step);
+                        continue;
+                    }
+
+                    var hasAppointmentOverlap = appointments.Any(appointment =>
+                        appointment.StartAt < endUtc && appointment.EndAt > startUtc);
+                    var hasReservedOverlap = reservedSlots.Any(slot =>
+                        slot.StartAt < endUtc && slot.EndAt > startUtc);
+                    if (startUtc > nowUtc && !hasAppointmentOverlap && !hasReservedOverlap)
+                    {
+                        suggestions.Add(new TimeSlot
+                        {
+                            Id = Guid.NewGuid(),
+                            ClinicId = clinicId,
+                            DoctorId = doctorId,
+                            StartAt = startUtc,
+                            EndAt = endUtc,
+                            IsBooked = false,
+                            IsBlocked = false,
+                            CreatedAt = nowUtc
+                        });
+                    }
+                }
+
+                candidateStartLocal = candidateStartLocal.Add(step);
+            }
+        }
+
+        return suggestions
+            .DistinctBy(slot => new { slot.StartAt, slot.EndAt })
+            .OrderBy(slot => slot.StartAt)
+            .ToList();
     }
 
     public async Task<List<TimeSlot>> GenerateSlotsForPeriodAsync(Guid clinicId, Guid doctorId, DateTime startDate, DateTime endDate)

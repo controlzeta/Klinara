@@ -12,16 +12,61 @@ public sealed class CalendarAppointmentWorkflow
 {
     private readonly ApplicationDbContext _context;
     private readonly IAppointmentService _appointmentService;
+    private readonly IScheduleService _scheduleService;
     private readonly ITimeZoneService _timeZoneService;
 
     public CalendarAppointmentWorkflow(
         ApplicationDbContext context,
         IAppointmentService appointmentService,
+        IScheduleService scheduleService,
         ITimeZoneService timeZoneService)
     {
         _context = context;
         _appointmentService = appointmentService;
+        _scheduleService = scheduleService;
         _timeZoneService = timeZoneService;
+    }
+
+    public async Task<CalendarAvailabilityResult> FindTentativeSlotsAsync(
+        CalendarEventInput input,
+        Guid? actorClinicId,
+        bool isPlatformAdmin)
+    {
+        if (!input.ClinicId.HasValue || input.ClinicId == Guid.Empty)
+            return CalendarAvailabilityResult.Failure("Selecciona una clínica.");
+        if (!input.DoctorId.HasValue || input.DoctorId == Guid.Empty)
+            return CalendarAvailabilityResult.Failure("Selecciona un doctor.");
+        if (!isPlatformAdmin && actorClinicId != input.ClinicId)
+            return CalendarAvailabilityResult.Failure("No tienes acceso a esta clínica.");
+
+        var durationMinutes = (int)Math.Round((input.EndAt - input.StartAt).TotalMinutes);
+        if (durationMinutes < CalendarAppointmentTimeRules.MinimumDurationMinutes)
+            return CalendarAvailabilityResult.Failure("La duración mínima de una cita es 15 minutos.");
+
+        var clinic = await _context.Clinics.FindAsync(input.ClinicId.Value);
+        if (clinic == null || !clinic.IsActive)
+            return CalendarAvailabilityResult.Failure("La clínica no existe o está inactiva.");
+
+        var doctor = await _context.Users.AsNoTracking()
+            .FirstOrDefaultAsync(user => user.Id == input.DoctorId.Value && user.ClinicId == clinic.Id && user.IsActive);
+        var doctorRoleId = await _context.Roles
+            .Where(role => role.Name == KlinaraRoles.Doctor)
+            .Select(role => (Guid?)role.Id)
+            .FirstOrDefaultAsync();
+        if (doctor == null || !doctorRoleId.HasValue || !await _context.UserRoles.AnyAsync(
+                userRole => userRole.UserId == doctor.Id && userRole.RoleId == doctorRoleId.Value))
+            return CalendarAvailabilityResult.Failure("El doctor seleccionado no pertenece a esta clínica.");
+
+        var localDate = DateTime.SpecifyKind(input.StartAt.Date, DateTimeKind.Unspecified);
+        var slots = await _scheduleService.GetAvailableTentativeSlotsAsync(
+            clinic.Id, doctor.Id, localDate, durationMinutes, input.Id);
+        var timeZoneId = _timeZoneService.GetClinicTimeZoneId(clinic);
+        var tentativeSlots = slots.Select(slot => new CalendarTentativeSlot(
+                _timeZoneService.ConvertFromUtc(slot.StartAt, timeZoneId),
+                _timeZoneService.ConvertFromUtc(slot.EndAt, timeZoneId)))
+            .ToArray();
+
+        return new CalendarAvailabilityResult(tentativeSlots, null);
     }
 
     public async Task<AppointmentResult> SaveAsync(

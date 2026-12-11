@@ -92,7 +92,12 @@
             Patients="_availablePatients"
             AllowClinicSelection="_isPlatformAdmin"
             IsSaving="_isSavingEvent"
-            ErrorMessage="_eventError"
+            ErrorMessage="@_eventError"
+            SuggestedSlots="_tentativeSlots"
+            AvailabilityMessage="_availabilityMessage"
+            IsFindingSlots="_isFindingSlots"
+            OnInvalidateSuggestions="InvalidateTentativeSlotsAsync"
+            OnFindSlots="FindTentativeSlotsAsync"
             OnClose="CloseEventModal"
             OnSave="SaveEventAsync"
             OnCancel="CancelEventAsync"
@@ -106,6 +111,10 @@
     private bool _filtersOpen;
     private bool _eventModalOpen;
     private bool _isSavingEvent;
+    private bool _isFindingSlots;
+    private int _availabilityRequestId;
+    private List<CalendarTentativeSlot> _tentativeSlots = new();
+    private string? _availabilityMessage;
     private bool _isPlatformAdmin;
     private Guid? _currentClinicId;
     private Guid _currentUserId;
@@ -255,6 +264,55 @@
         CalendarState.ApplyFilters(filters);
         _filtersOpen = false;
         await LoadCurrentViewAsync();
+    }
+
+    private async Task FindTentativeSlotsAsync(CalendarEventInput input)
+    {
+        var requestId = ++_availabilityRequestId;
+        _isFindingSlots = true;
+        _tentativeSlots.Clear();
+        _availabilityMessage = null;
+        _eventError = null;
+        try
+        {
+            var result = await AppointmentWorkflow.FindTentativeSlotsAsync(input, _currentClinicId, _isPlatformAdmin);
+            if (requestId != _availabilityRequestId)
+                return;
+
+            if (!string.IsNullOrWhiteSpace(result.Error))
+            {
+                _availabilityMessage = result.Error;
+            }
+            else if (result.Slots.Count == 0)
+            {
+                _availabilityMessage = "No hay horarios disponibles para este doctor en la fecha seleccionada.";
+            }
+            else
+            {
+                _tentativeSlots = result.Slots.ToList();
+                _availabilityMessage = $"Encontramos {_tentativeSlots.Count} horarios tentativos.";
+            }
+        }
+        catch (Exception)
+        {
+            if (requestId == _availabilityRequestId)
+                _availabilityMessage = "No se pudieron consultar los horarios. Inténtalo nuevamente.";
+        }
+        finally
+        {
+            if (requestId == _availabilityRequestId)
+                _isFindingSlots = false;
+        }
+    }
+
+    private Task InvalidateTentativeSlotsAsync()
+    {
+        _availabilityRequestId++;
+        _isFindingSlots = false;
+        _tentativeSlots.Clear();
+        _availabilityMessage = null;
+        _eventError = null;
+        return Task.CompletedTask;
     }
 
     private void OpenNewEvent()

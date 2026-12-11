@@ -64,7 +64,7 @@
 
                     <div class="cal-event-field">
                         <label for="event-doctor">Doctor</label>
-                        <InputSelect id="event-doctor" TValue="Guid?" class="cal-event-input" @bind-Value="_model.DoctorId">
+                        <InputSelect id="event-doctor" TValue="Guid?" class="cal-event-input" @bind-Value="_model.DoctorId" @bind-Value:after="OnDoctorChanged">
                             <option value="">Selecciona un doctor</option>
                             @foreach (var doctor in Doctors.Where(item => item.ClinicId == _model.ClinicId))
                             {
@@ -77,13 +77,38 @@
                     <div class="cal-event-row">
                         <div class="cal-event-field">
                             <label for="event-start">Inicio</label>
-                            <InputDate id="event-start" TValue="DateTime" Type="InputDateType.DateTimeLocal" class="cal-event-input" @bind-Value="_model.StartAt" />
+                            <InputDate id="event-start" TValue="DateTime" Type="InputDateType.DateTimeLocal" class="cal-event-input" @bind-Value="_model.StartAt" @bind-Value:after="OnStartChanged" />
                         </div>
                         <div class="cal-event-field">
                             <label for="event-end">Fin</label>
-                            <InputDate id="event-end" TValue="DateTime" Type="InputDateType.DateTimeLocal" class="cal-event-input" @bind-Value="_model.EndAt" />
+                            <InputDate id="event-end" TValue="DateTime" Type="InputDateType.DateTimeLocal" class="cal-event-input" @bind-Value="_model.EndAt" @bind-Value:after="OnEndChanged" />
                         </div>
                     </div>
+
+                    <div class="cal-availability-block">
+                        <button type="button" class="cal-event-secondary-button" @onclick="FindTentativeSlotsAsync" disabled="@IsFindingSlots">
+                            @(IsFindingSlots ? "Buscando horarios…" : "Buscar horarios tentativos")
+                        </button>
+                        <span class="cal-availability-help">Se consideran horario, comida, vacaciones y citas existentes.</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(AvailabilityMessage))
+                    {
+                        <p class="cal-availability-message" role="status" aria-live="polite">@AvailabilityMessage</p>
+                    }
+                    @if (SuggestedSlots.Count > 0)
+                    {
+                        <section class="cal-tentative-slots" aria-labelledby="tentative-slots-title">
+                            <h3 id="tentative-slots-title">Horarios tentativos</h3>
+                            <div class="cal-tentative-slot-list">
+                                @foreach (var slot in SuggestedSlots)
+                                {
+                                    <button type="button" class="cal-tentative-slot" @onclick="() => SelectTentativeSlotAsync(slot)">
+                                        @slot.StartAt.ToString("HH:mm") – @slot.EndAt.ToString("HH:mm")
+                                    </button>
+                                }
+                            </div>
+                        </section>
+                    }
 
                     <div class="cal-event-row">
                         <div class="cal-event-field">
@@ -136,6 +161,11 @@
     [Parameter] public bool AllowClinicSelection { get; set; }
     [Parameter] public bool IsSaving { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public IReadOnlyList<CalendarTentativeSlot> SuggestedSlots { get; set; } = Array.Empty<CalendarTentativeSlot>();
+    [Parameter] public string? AvailabilityMessage { get; set; }
+    [Parameter] public bool IsFindingSlots { get; set; }
+    [Parameter] public EventCallback OnInvalidateSuggestions { get; set; }
+    [Parameter] public EventCallback<CalendarEventInput> OnFindSlots { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<CalendarEventInput> OnSave { get; set; }
     [Parameter] public EventCallback<Guid> OnCancel { get; set; }
@@ -145,6 +175,9 @@
     private CalendarEventInput? _loadedEventData;
     private bool _wasOpen;
     private string? _validationError;
+    private DateTime _lastStartAt;
+    private DateTime _lastEndAt;
+    private bool _endWasCustomized;
 
     private string SelectedClinicName => Clinics.FirstOrDefault(clinic => clinic.Id == _model.ClinicId)?.Name ?? "Clínica";
 
@@ -154,26 +187,91 @@
         {
             _model = EventData is null ? new CalendarEventInput() : Copy(EventData);
             _loadedEventData = EventData;
+            _endWasCustomized = EventData is not null;
+            _lastStartAt = _model.StartAt;
+            _lastEndAt = _model.EndAt;
             _validationError = null;
         }
         _wasOpen = IsOpen;
     }
 
-    private void OnClinicChanged(ChangeEventArgs args)
+    private async Task OnClinicChanged(ChangeEventArgs args)
     {
         _model.ClinicId = Guid.TryParse(args.Value?.ToString(), out var clinicId) ? clinicId : null;
         if (_model.DoctorId.HasValue && !Doctors.Any(doctor => doctor.Id == _model.DoctorId && doctor.ClinicId == _model.ClinicId))
             _model.DoctorId = null;
         if (_model.PatientId.HasValue && !Patients.Any(patient => patient.Id == _model.PatientId && patient.ClinicId == _model.ClinicId))
             _model.PatientId = null;
+        _validationError = null;
+        await OnInvalidateSuggestions.InvokeAsync();
+    }
+
+    private async Task OnDoctorChanged()
+    {
+        _validationError = null;
+        await OnInvalidateSuggestions.InvokeAsync();
+    }
+
+    private async Task OnStartChanged()
+    {
+        _model.EndAt = CalendarAppointmentTimeRules.AdjustEndAfterStartChange(
+            _model.StartAt, _lastStartAt, _lastEndAt, _endWasCustomized);
+        _lastStartAt = _model.StartAt;
+        _lastEndAt = _model.EndAt;
+        _validationError = null;
+        await OnInvalidateSuggestions.InvokeAsync();
+    }
+
+    private async Task OnEndChanged()
+    {
+        _endWasCustomized = true;
+        _lastStartAt = _model.StartAt;
+        _lastEndAt = _model.EndAt;
+        _validationError = CalendarAppointmentTimeRules.IsDurationValid(_model.StartAt, _model.EndAt)
+            ? null
+            : "La duración mínima de una cita es 15 minutos y el fin debe ser posterior al inicio.";
+        await OnInvalidateSuggestions.InvokeAsync();
+    }
+
+    private async Task FindTentativeSlotsAsync()
+    {
+        _validationError = null;
+        if (!_model.ClinicId.HasValue)
+        {
+            _validationError = "Selecciona una clínica antes de buscar horarios.";
+            return;
+        }
+        if (!_model.DoctorId.HasValue)
+        {
+            _validationError = "Selecciona un doctor antes de buscar horarios.";
+            return;
+        }
+        if (!CalendarAppointmentTimeRules.IsDurationValid(_model.StartAt, _model.EndAt))
+        {
+            _validationError = "La duración mínima de una cita es 15 minutos y el fin debe ser posterior al inicio.";
+            return;
+        }
+
+        await OnFindSlots.InvokeAsync(Copy(_model));
+    }
+
+    private async Task SelectTentativeSlotAsync(CalendarTentativeSlot slot)
+    {
+        _model.StartAt = slot.StartAt;
+        _model.EndAt = slot.EndAt;
+        _endWasCustomized = true;
+        _lastStartAt = _model.StartAt;
+        _lastEndAt = _model.EndAt;
+        _validationError = null;
+        await OnInvalidateSuggestions.InvokeAsync();
     }
 
     private async Task SaveAsync()
     {
         _validationError = null;
-        if (_model.StartAt >= _model.EndAt)
+        if (!CalendarAppointmentTimeRules.IsDurationValid(_model.StartAt, _model.EndAt))
         {
-            _validationError = "La hora de inicio debe ser anterior a la hora de fin.";
+            _validationError = "La duración mínima de una cita es 15 minutos y el fin debe ser posterior al inicio.";
             return;
         }
         await OnSave.InvokeAsync(_model);
