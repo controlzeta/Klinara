@@ -101,6 +101,10 @@ namespace Klinara.Web.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("TimeZoneId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
 
@@ -170,6 +174,17 @@ namespace Klinara.Web.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("RecurrenceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecurrenceRule")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Room")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime>("StartAt")
                         .HasColumnType("datetime2");
 
@@ -193,6 +208,8 @@ namespace Klinara.Web.Migrations
                     b.HasIndex("DoctorId");
 
                     b.HasIndex("PatientId");
+
+                    b.HasIndex("RecurrenceId");
 
                     b.HasIndex("StartAt");
 
@@ -239,6 +256,76 @@ namespace Klinara.Web.Migrations
                     b.HasIndex("ChangedByUserId");
 
                     b.ToTable("AppointmentHistory");
+                });
+
+            modelBuilder.Entity("Klinara.Web.Data.AppointmentRecurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DoctorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndAt")
+                        .HasColumnType("datetime2");
+
+                    b.PrimitiveCollection<string>("ExceptionDates")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecurrenceRule")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Room")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DoctorId");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("ClinicId", "IsActive");
+
+                    b.ToTable("AppointmentRecurrences");
                 });
 
             modelBuilder.Entity("Klinara.Web.Data.Clinic", b =>
@@ -882,6 +969,16 @@ namespace Klinara.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Klinara.Web.Data.Appointment", null)
+                        .WithMany("RecurrenceExceptions")
+                        .HasForeignKey("RecurrenceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Klinara.Web.Data.AppointmentRecurrence", "Recurrence")
+                        .WithMany("Instances")
+                        .HasForeignKey("RecurrenceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("CancelledByUser");
 
                     b.Navigation("Clinic");
@@ -891,6 +988,8 @@ namespace Klinara.Web.Migrations
                     b.Navigation("Doctor");
 
                     b.Navigation("Patient");
+
+                    b.Navigation("Recurrence");
                 });
 
             modelBuilder.Entity("Klinara.Web.Data.AppointmentHistory", b =>
@@ -909,6 +1008,41 @@ namespace Klinara.Web.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("ChangedByUser");
+                });
+
+            modelBuilder.Entity("Klinara.Web.Data.AppointmentRecurrence", b =>
+                {
+                    b.HasOne("Klinara.Web.Data.Clinic", "Clinic")
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Klinara.Web.Data.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Klinara.Web.Data.ApplicationUser", "Doctor")
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Klinara.Web.Data.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Clinic");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Doctor");
+
+                    b.Navigation("Patient");
                 });
 
             modelBuilder.Entity("Klinara.Web.Data.ClinicHoliday", b =>
@@ -1181,6 +1315,13 @@ namespace Klinara.Web.Migrations
             modelBuilder.Entity("Klinara.Web.Data.Appointment", b =>
                 {
                     b.Navigation("History");
+
+                    b.Navigation("RecurrenceExceptions");
+                });
+
+            modelBuilder.Entity("Klinara.Web.Data.AppointmentRecurrence", b =>
+                {
+                    b.Navigation("Instances");
                 });
 
             modelBuilder.Entity("Klinara.Web.Data.Clinic", b =>

@@ -24,7 +24,7 @@ Log.Logger = new LoggerConfiguration()
     .WriteTo.Console(
         outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {CorrelationId} {SourceContext} - {Message:lj}{NewLine}{Exception}")
     .WriteTo.File(
-        path: "logs/klinara-.log",
+        path: Path.Combine(builder.Environment.ContentRootPath, "logs", "klinara-.log"),
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 30,
         outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {CorrelationId} {SourceContext} - {Message:lj}{NewLine}{Exception}")
@@ -95,6 +95,7 @@ builder.Services.AddScoped<IPatientTokenService, PatientTokenService>();
 builder.Services.AddScoped<IPatientPortalService, PatientPortalService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IAdminExportService, AdminExportService>();
+builder.Services.AddSingleton<ILogViewerService>(_ => new LogViewerService(Path.Combine(builder.Environment.ContentRootPath, "logs")));
 builder.Services.AddScoped<PatientPortalSessionState>();
 builder.Services.AddScoped<IUserAdministrationService, UserAdministrationService>();
 

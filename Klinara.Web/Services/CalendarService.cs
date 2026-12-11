@@ -30,7 +30,7 @@ public class CalendarService : ICalendarService
         DateTime monthStartUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default)
     {
         var monthEndUtc = monthStartUtc.AddMonths(1).AddTicks(-1);
@@ -49,7 +49,7 @@ public class CalendarService : ICalendarService
         var daysInMonth = DateTime.DaysInMonth(monthStartLocalTz.Year, monthStartLocalTz.Month);
         var firstDayOfWeek = (int)new DateTime(monthStartLocalTz.Year, monthStartLocalTz.Month, 1).DayOfWeek;
 
-        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, typeValues);
+        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, appointmentTypes);
         query = query.Where(a => a.StartAt >= monthStartUtc && a.StartAt <= monthEndUtc
             && a.Status != AppointmentStatus.CancelledByPatient
             && a.Status != AppointmentStatus.CancelledByStaff);
@@ -152,7 +152,7 @@ public class CalendarService : ICalendarService
         DateTime weekStartUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default)
     {
         var weekEndUtc = weekStartUtc.AddDays(7).AddTicks(-1);
@@ -165,7 +165,7 @@ public class CalendarService : ICalendarService
                 timeZoneId = _timeZoneService.GetClinicTimeZoneId(clinic);
         }
 
-        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, typeValues);
+        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, appointmentTypes);
         query = query.Where(a => a.StartAt >= weekStartUtc && a.StartAt <= weekEndUtc
             && a.Status != AppointmentStatus.CancelledByPatient
             && a.Status != AppointmentStatus.CancelledByStaff);
@@ -219,7 +219,7 @@ public class CalendarService : ICalendarService
         DateTime dayUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default)
     {
         var dayEndUtc = dayUtc.AddDays(1).AddTicks(-1);
@@ -232,7 +232,7 @@ public class CalendarService : ICalendarService
                 timeZoneId = _timeZoneService.GetClinicTimeZoneId(clinic);
         }
 
-        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, typeValues);
+        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, appointmentTypes);
         query = query.Where(a => a.StartAt >= dayUtc && a.StartAt <= dayEndUtc
             && a.Status != AppointmentStatus.CancelledByPatient
             && a.Status != AppointmentStatus.CancelledByStaff);
@@ -260,13 +260,13 @@ public class CalendarService : ICalendarService
         int year,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default)
     {
         var yearStartUtc = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var yearEndUtc = new DateTime(year, 12, 31, 23, 59, 59, DateTimeKind.Utc);
 
-        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, typeValues);
+        var query = BuildBaseQuery(clinicId, doctorId, doctorIds, clinicIds, appointmentTypes);
         query = query.Where(a => a.StartAt >= yearStartUtc && a.StartAt <= yearEndUtc
             && a.Status != AppointmentStatus.CancelledByPatient
             && a.Status != AppointmentStatus.CancelledByStaff);
@@ -321,10 +321,10 @@ public class CalendarService : ICalendarService
         DateTime endUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default)
     {
-        var query = BuildBaseQuery(clinicId, null, doctorIds, clinicIds, typeValues);
+        var query = BuildBaseQuery(clinicId, null, doctorIds, clinicIds, appointmentTypes);
         query = query.Where(a => a.StartAt >= startUtc && a.StartAt <= endUtc
             && a.Status != AppointmentStatus.CancelledByPatient
             && a.Status != AppointmentStatus.CancelledByStaff);
@@ -345,7 +345,7 @@ public class CalendarService : ICalendarService
         Guid? doctorId,
         List<Guid>? doctorIds,
         List<Guid>? clinicIds,
-        List<string>? typeValues)
+        List<AppointmentType>? appointmentTypes)
     {
         var query = _context.Appointments.AsQueryable();
 
@@ -357,8 +357,8 @@ public class CalendarService : ICalendarService
             query = query.Where(a => a.DoctorId == doctorId.Value);
         if (doctorIds?.Any() == true)
             query = query.Where(a => doctorIds.Contains(a.DoctorId));
-        if (typeValues?.Any() == true)
-            query = query.Where(a => typeValues.Contains(a.Type.ToString()));
+        if (appointmentTypes?.Any() == true)
+            query = query.Where(a => appointmentTypes.Contains(a.Type));
 
         return query;
     }

@@ -39,7 +39,13 @@
             }
         </div>
         <div class="cal-actions">
-            <button type="button" class="btn-secondary" @onclick="OpenFilters">Filtros</button>
+            <button type="button" class="btn-secondary" @onclick="OpenFilters">
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i> Filtros
+                @if (ActiveFilterCount > 0)
+                {
+                    <span class="badge rounded-pill text-bg-primary ms-1">@ActiveFilterCount</span>
+                }
+            </button>
             <button type="button" class="btn-primary" @onclick="OpenNewEvent">Nueva cita</button>
         </div>
     </div>
@@ -72,7 +78,13 @@
     }
 </div>
 
-<FiltersDrawer IsOpen="_filtersOpen" OnClose="CloseFilters" />
+<FiltersDrawer IsOpen="_filtersOpen"
+               Clinics="_availableClinics"
+               Doctors="_availableDoctors"
+               IsPlatformAdmin="_isPlatformAdmin"
+               ActiveFilters="CalendarState.ActiveFilters"
+               OnApply="ApplyFiltersAsync"
+               OnClose="CloseFilters" />
 <EventModal IsOpen="_eventModalOpen"
             EventData="_eventToEdit"
             Clinics="_availableClinics"
@@ -102,6 +114,9 @@
     private List<ApplicationUser> _availableDoctors = new();
     private List<Patient> _availablePatients = new();
     private CalendarEventInput? _eventToEdit;
+    private int ActiveFilterCount => CalendarState.ActiveFilters.DoctorIds.Count
+        + CalendarState.ActiveFilters.ClinicIds.Count
+        + CalendarState.ActiveFilters.AppointmentTypes.Count;
 
     protected override async Task OnInitializedAsync()
     {
@@ -149,7 +164,7 @@
             var filters = CalendarState.ActiveFilters;
             var doctorIds = filters.DoctorIds.Count == 0 ? null : filters.DoctorIds;
             var clinicIds = filters.ClinicIds.Count == 0 ? null : filters.ClinicIds;
-            var types = filters.TypeValues.Count == 0 ? null : filters.TypeValues;
+            var appointmentTypes = filters.AppointmentTypes.Count == 0 ? null : filters.AppointmentTypes;
             var localDate = TimeZoneService.ConvertFromUtc(CalendarState.CurrentDate, "America/Mexico_City");
 
             switch (CalendarState.CurrentView)
@@ -157,19 +172,19 @@
                 case CalendarView.Month:
                     var monthStart = new DateTime(localDate.Year, localDate.Month, 1);
                     _monthData = await CalendarService.GetMonthViewAsync(clinicId, null,
-                        TimeZoneService.ConvertLocalToUtc(monthStart, "America/Mexico_City"), doctorIds, clinicIds, types);
+                        TimeZoneService.ConvertLocalToUtc(monthStart, "America/Mexico_City"), doctorIds, clinicIds, appointmentTypes);
                     break;
                 case CalendarView.Week:
                     var weekStart = localDate.Date.AddDays(-(int)localDate.DayOfWeek);
                     _weekData = await CalendarService.GetWeekViewAsync(clinicId, null,
-                        TimeZoneService.ConvertLocalToUtc(weekStart, "America/Mexico_City"), doctorIds, clinicIds, types);
+                        TimeZoneService.ConvertLocalToUtc(weekStart, "America/Mexico_City"), doctorIds, clinicIds, appointmentTypes);
                     break;
                 case CalendarView.Day:
                     _dayData = await CalendarService.GetDayViewAsync(clinicId, null,
-                        TimeZoneService.ConvertLocalToUtc(localDate.Date, "America/Mexico_City"), doctorIds, clinicIds, types);
+                        TimeZoneService.ConvertLocalToUtc(localDate.Date, "America/Mexico_City"), doctorIds, clinicIds, appointmentTypes);
                     break;
                 case CalendarView.Year:
-                    _yearData = await CalendarService.GetYearViewAsync(clinicId, null, localDate.Year, doctorIds, clinicIds, types);
+                    _yearData = await CalendarService.GetYearViewAsync(clinicId, null, localDate.Year, doctorIds, clinicIds, appointmentTypes);
                     break;
             }
         }
@@ -234,6 +249,13 @@
 
     private void OpenFilters() => _filtersOpen = true;
     private void CloseFilters() => _filtersOpen = false;
+
+    private async Task ApplyFiltersAsync(StateCalendarFilterDto filters)
+    {
+        CalendarState.ApplyFilters(filters);
+        _filtersOpen = false;
+        await LoadCurrentViewAsync();
+    }
 
     private void OpenNewEvent()
     {

@@ -1,27 +1,157 @@
+@using Klinara.Web.Data
 @using Klinara.Web.Services
-@inject CalendarStateService CalendarState
 
 @if (IsOpen)
 {
     <div class="mobile-filters-backdrop open" @onclick="CloseAsync" aria-hidden="true"></div>
-    <aside class="mobile-filters-drawer open" role="dialog" aria-label="Filtros de agenda">
+    <aside class="mobile-filters-drawer open" role="dialog" aria-modal="true" aria-labelledby="calendar-filters-title">
         <div class="drawer-header">
-            <h2 class="drawer-title">Filtros</h2>
-            <button type="button" class="drawer-close" @onclick="CloseAsync" aria-label="Cerrar filtros"><i class="bi bi-x-lg"></i></button>
+            <div>
+                <h2 id="calendar-filters-title" class="drawer-title">Filtros de agenda</h2>
+                <p class="drawer-subtitle mb-0">@DraftFilterCount filtros seleccionados</p>
+            </div>
+            <button type="button" class="drawer-close" @onclick="CloseAsync" aria-label="Cerrar filtros">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
         </div>
+
         <div class="drawer-body">
-            <p class="text-muted">Los filtros activos se conservan al cambiar de vista.</p>
-            <p>Doctores seleccionados: @CalendarState.ActiveFilters.DoctorIds.Count</p>
-            <p>Clínicas seleccionadas: @CalendarState.ActiveFilters.ClinicIds.Count</p>
-            <p>Tipos seleccionados: @CalendarState.ActiveFilters.TypeValues.Count</p>
-            <button type="button" class="btn-secondary" @onclick="CalendarState.ClearFilters">Limpiar filtros</button>
+            @if (IsPlatformAdmin)
+            {
+                <fieldset class="calendar-filter-group">
+                    <legend>Clínicas</legend>
+                    @if (Clinics.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">No hay clínicas activas.</p>
+                    }
+                    else
+                    {
+                        @foreach (var clinic in Clinics)
+                        {
+                            var checkboxId = $"filter-clinic-{clinic.Id:N}";
+                            <div class="form-check calendar-filter-option" @key="clinic.Id">
+                                <input id="@checkboxId" class="form-check-input" type="checkbox"
+                                       checked="@_draftFilters.ClinicIds.Contains(clinic.Id)"
+                                       @onchange="() => ToggleClinic(clinic.Id)" />
+                                <label class="form-check-label" for="@checkboxId">@clinic.Name</label>
+                            </div>
+                        }
+                    }
+                </fieldset>
+            }
+
+            <fieldset class="calendar-filter-group">
+                <legend>Doctores</legend>
+                @if (Doctors.Count == 0)
+                {
+                    <p class="text-muted small mb-0">No hay doctores disponibles.</p>
+                }
+                else
+                {
+                    @foreach (var doctor in Doctors)
+                    {
+                        var checkboxId = $"filter-doctor-{doctor.Id:N}";
+                        <div class="form-check calendar-filter-option" @key="doctor.Id">
+                            <input id="@checkboxId" class="form-check-input" type="checkbox"
+                                   checked="@_draftFilters.DoctorIds.Contains(doctor.Id)"
+                                   @onchange="() => ToggleDoctor(doctor.Id)" />
+                            <label class="form-check-label" for="@checkboxId">
+                                <span>@(doctor.UserName ?? doctor.Email ?? "Doctor")</span>
+                                @if (IsPlatformAdmin)
+                                {
+                                    <small class="d-block text-muted">@GetClinicName(doctor.ClinicId)</small>
+                                }
+                            </label>
+                        </div>
+                    }
+                }
+            </fieldset>
+
+            <fieldset class="calendar-filter-group">
+                <legend>Tipo de cita</legend>
+                @foreach (var appointmentType in Enum.GetValues<AppointmentType>())
+                {
+                    var checkboxId = $"filter-type-{appointmentType}";
+                    <div class="form-check calendar-filter-option" @key="appointmentType">
+                        <input id="@checkboxId" class="form-check-input" type="checkbox"
+                               checked="@_draftFilters.AppointmentTypes.Contains(appointmentType)"
+                               @onchange="() => ToggleAppointmentType(appointmentType)" />
+                        <label class="form-check-label" for="@checkboxId">@GetTypeLabel(appointmentType)</label>
+                    </div>
+                }
+            </fieldset>
+        </div>
+
+        <div class="drawer-footer">
+            <button type="button" class="btn btn-link text-danger" @onclick="ClearAsync">Limpiar filtros</button>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseAsync">Cancelar</button>
+                <button type="button" class="btn btn-primary" @onclick="ApplyAsync">Aplicar filtros</button>
+            </div>
         </div>
     </aside>
 }
 
 @code {
     [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public bool IsPlatformAdmin { get; set; }
+    [Parameter] public List<Clinic> Clinics { get; set; } = new();
+    [Parameter] public List<ApplicationUser> Doctors { get; set; } = new();
+    [Parameter] public StateCalendarFilterDto ActiveFilters { get; set; } = new();
+    [Parameter] public EventCallback<StateCalendarFilterDto> OnApply { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
+    private bool _wasOpen;
+    private StateCalendarFilterDto _draftFilters = new();
+    private int DraftFilterCount => _draftFilters.DoctorIds.Count
+        + _draftFilters.ClinicIds.Count
+        + _draftFilters.AppointmentTypes.Count;
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen)
+            _draftFilters = CopyFilters(ActiveFilters);
+
+        _wasOpen = IsOpen;
+    }
+
+    private void ToggleClinic(Guid clinicId) => Toggle(_draftFilters.ClinicIds, clinicId);
+    private void ToggleDoctor(Guid doctorId) => Toggle(_draftFilters.DoctorIds, doctorId);
+    private void ToggleAppointmentType(AppointmentType type) => Toggle(_draftFilters.AppointmentTypes, type);
+
+    private static void Toggle<T>(List<T> selected, T value) where T : struct, Enum
+    {
+        if (!selected.Remove(value))
+            selected.Add(value);
+    }
+
+    private static void Toggle(List<Guid> selected, Guid value)
+    {
+        if (!selected.Remove(value))
+            selected.Add(value);
+    }
+
+    private Task ApplyAsync() => OnApply.InvokeAsync(CopyFilters(_draftFilters));
+    private Task ClearAsync() => OnApply.InvokeAsync(new StateCalendarFilterDto());
     private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private static StateCalendarFilterDto CopyFilters(StateCalendarFilterDto filters) => new()
+    {
+        DoctorIds = filters.DoctorIds.ToList(),
+        ClinicIds = filters.ClinicIds.ToList(),
+        AppointmentTypes = filters.AppointmentTypes.ToList()
+    };
+
+    private string GetClinicName(Guid? clinicId) =>
+        Clinics.FirstOrDefault(clinic => clinic.Id == clinicId)?.Name ?? "Sin clínica";
+
+    private static string GetTypeLabel(AppointmentType type) => type switch
+    {
+        AppointmentType.FirstVisit => "Primera visita",
+        AppointmentType.FollowUp => "Seguimiento",
+        AppointmentType.Procedure => "Procedimiento",
+        AppointmentType.Telemedicine => "Telemedicina",
+        AppointmentType.Emergency => "Urgencia",
+        _ => type.ToString()
+    };
 }

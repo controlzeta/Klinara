@@ -19,7 +19,7 @@ public interface ICalendarService
         DateTime monthStartUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default);
 
     /// <summary>
@@ -31,7 +31,7 @@ public interface ICalendarService
         DateTime weekStartUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default);
 
     /// <summary>
@@ -43,7 +43,7 @@ public interface ICalendarService
         DateTime dayUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default);
 
     /// <summary>
@@ -55,7 +55,7 @@ public interface ICalendarService
         int year,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default);
 
     /// <summary>
@@ -67,7 +67,7 @@ public interface ICalendarService
         DateTime endUtc,
         List<Guid>? doctorIds = null,
         List<Guid>? clinicIds = null,
-        List<string>? typeValues = null,
+        List<AppointmentType>? appointmentTypes = null,
         CancellationToken ct = default);
 }
 

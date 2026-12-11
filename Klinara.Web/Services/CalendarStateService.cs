@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Klinara.Web.Data;
 
 namespace Klinara.Web.Services;
 
@@ -93,44 +94,18 @@ public class CalendarStateService : INotifyPropertyChanged, IDisposable
         CurrentDate = date;
     }
 
-    public void ToggleFilter(string filterType, Guid id)
+    public void ApplyFilters(StateCalendarFilterDto filters)
     {
-        var filters = new StateCalendarFilterDto
+        ArgumentNullException.ThrowIfNull(filters);
+        ActiveFilters = new StateCalendarFilterDto
         {
-            DoctorIds = new List<Guid>(ActiveFilters.DoctorIds),
-            ClinicIds = new List<Guid>(ActiveFilters.ClinicIds),
-            TypeValues = new List<string>(ActiveFilters.TypeValues)
+            DoctorIds = filters.DoctorIds.Where(id => id != Guid.Empty).Distinct().ToList(),
+            ClinicIds = filters.ClinicIds.Where(id => id != Guid.Empty).Distinct().ToList(),
+            AppointmentTypes = filters.AppointmentTypes.Where(Enum.IsDefined).Distinct().ToList()
         };
-
-        switch (filterType)
-        {
-            case "doctor":
-                if (filters.DoctorIds.Contains(id))
-                    filters.DoctorIds.Remove(id);
-                else
-                    filters.DoctorIds.Add(id);
-                break;
-            case "clinic":
-                if (filters.ClinicIds.Contains(id))
-                    filters.ClinicIds.Remove(id);
-                else
-                    filters.ClinicIds.Add(id);
-                break;
-            case "type":
-                if (filters.TypeValues.Contains(id.ToString()))
-                    filters.TypeValues.Remove(id.ToString());
-                else
-                    filters.TypeValues.Add(id.ToString());
-                break;
-        }
-
-        ActiveFilters = filters;
     }
 
-    public void ClearFilters()
-    {
-        ActiveFilters = new StateCalendarFilterDto();
-    }
+    public void ClearFilters() => ApplyFilters(new StateCalendarFilterDto());
 
     public void SelectEvent(Guid? eventId)
     {
@@ -180,5 +155,5 @@ public class StateCalendarFilterDto
 {
     public List<Guid> DoctorIds { get; set; } = new();
     public List<Guid> ClinicIds { get; set; } = new();
-    public List<string> TypeValues { get; set; } = new();
+    public List<AppointmentType> AppointmentTypes { get; set; } = new();
 }

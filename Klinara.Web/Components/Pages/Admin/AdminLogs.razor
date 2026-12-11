@@ -1,0 +1,168 @@
+@page "/admin/logs"
+@layout AdminLayout
+@attribute [Authorize(Policy = KlinaraPolicies.PlatformAdminOnly)]
+
+@using Klinara.Web.Authorization
+@using Klinara.Web.Services
+@using Microsoft.AspNetCore.Authorization
+
+@inject ILogViewerService LogViewerService
+
+<PageTitle>Visor de logs</PageTitle>
+
+<section class="py-3" aria-labelledby="logs-title">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <h1 id="logs-title" class="h3 mb-1">Visor de logs</h1>
+            <p class="text-muted mb-0">Consulta y descarga los registros de la plataforma.</p>
+        </div>
+        <span class="badge text-bg-dark">Solo administradores globales</span>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label for="logs-from-date" class="form-label">Fecha inicial</label>
+                    <InputDate id="logs-from-date" class="form-control" @bind-Value="_fromDate" />
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label for="logs-to-date" class="form-label">Fecha final</label>
+                    <InputDate id="logs-to-date" class="form-control" @bind-Value="_toDate" />
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label for="logs-level" class="form-label">Tipo de evento</label>
+                    <select id="logs-level" class="form-select" @bind="_level">
+                        <option value="">Todos</option>
+                        <option value="Info">Info</option>
+                        <option value="Warning">Warning</option>
+                        <option value="Error">Error</option>
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+                    <button type="button" class="btn btn-primary flex-grow-1" @onclick="LoadEntriesAsync" disabled="@_loading">
+                        @if (_loading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-label="Cargando"></span>
+                            <span>Cargando...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-search me-1" aria-hidden="true"></i>
+                            <span>Aplicar filtros</span>
+                        }
+                    </button>
+                    <a class="btn btn-outline-primary" href="@DownloadUrl" aria-label="Descargar logs filtrados">
+                        <i class="bi bi-download" aria-hidden="true"></i>
+                        <span class="visually-hidden">Descargar</span>
+                    </a>
+                </div>
+            </div>
+            <p class="form-text mb-0 mt-3">Rango máximo: 31 días. Se muestran hasta 1,000 eventos recientes.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="alert alert-danger" role="alert" aria-live="polite">@_errorMessage</div>
+    }
+    else if (_entries.Count == 0 && !_loading)
+    {
+        <div class="alert alert-info" role="status" aria-live="polite">No hay eventos para los filtros seleccionados.</div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0">Eventos</h2>
+                <span class="badge text-bg-secondary">@_entries.Count</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Fecha y hora</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Origen</th>
+                            <th scope="col">Mensaje / Detalle</th>
+                            <th scope="col">Correlation ID</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var entry in _entries)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@entry.Timestamp.ToString("yyyy-MM-dd HH:mm:ss.fff zzz")</td>
+                                <td>
+                                    <span class="badge @(entry.Level == "Error" ? "text-bg-danger" : entry.Level == "Warning" ? "text-bg-warning" : "text-bg-info")">@entry.Level</span>
+                                </td>
+                                <td class="small">@entry.SourceContext</td>
+                                <td>
+                                    <div>@entry.Message</div>
+                                    @if (!string.IsNullOrWhiteSpace(entry.Exception))
+                                    {
+                                        <details class="mt-1">
+                                            <summary class="small">Ver excepción</summary>
+                                            <pre class="small text-wrap mb-0 mt-2">@entry.Exception</pre>
+                                        </details>
+                                    }
+                                </td>
+                                <td class="small text-break">@entry.CorrelationId</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    private DateOnly? _fromDate = DateOnly.FromDateTime(DateTime.Today).AddDays(-6);
+    private DateOnly? _toDate = DateOnly.FromDateTime(DateTime.Today);
+    private LogEntryLevel? _level;
+    private IReadOnlyList<LogViewerEntry> _entries = Array.Empty<LogViewerEntry>();
+    private bool _loading;
+    private string? _errorMessage;
+
+    private string DownloadUrl
+    {
+        get
+        {
+            var query = new List<string>();
+            if (_fromDate.HasValue)
+                query.Add($"fromDate={Uri.EscapeDataString(_fromDate.Value.ToString("yyyy-MM-dd"))}");
+            if (_toDate.HasValue)
+                query.Add($"toDate={Uri.EscapeDataString(_toDate.Value.ToString("yyyy-MM-dd"))}");
+            if (_level.HasValue)
+                query.Add($"level={Uri.EscapeDataString(_level.Value.ToString())}");
+            return $"/api/admin/logs/download?{string.Join("&", query)}";
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadEntriesAsync();
+
+    private async Task LoadEntriesAsync()
+    {
+        _loading = true;
+        _errorMessage = null;
+        try
+        {
+            _entries = await LogViewerService.GetEntriesAsync(new LogViewerFilter(_fromDate, _toDate, _level));
+        }
+        catch (ArgumentException exception)
+        {
+            _entries = Array.Empty<LogViewerEntry>();
+            _errorMessage = exception.Message;
+        }
+        catch (IOException)
+        {
+            _entries = Array.Empty<LogViewerEntry>();
+            _errorMessage = "No se pudieron leer los archivos de log.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}
