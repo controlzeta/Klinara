@@ -94,7 +94,7 @@
             IsSaving="_isSavingEvent"
             ErrorMessage="@_eventError"
             SuggestedSlots="_tentativeSlots"
-            AvailabilityMessage="_availabilityMessage"
+            AvailabilityMessage="@_availabilityMessage"
             IsFindingSlots="_isFindingSlots"
             OnInvalidateSuggestions="InvalidateTentativeSlotsAsync"
             OnFindSlots="FindTentativeSlotsAsync"
@@ -285,7 +285,7 @@
             }
             else if (result.Slots.Count == 0)
             {
-                _availabilityMessage = "No hay horarios disponibles para este doctor en la fecha seleccionada.";
+                _availabilityMessage = "No hay horarios disponibles para este doctor en la fecha seleccionada. Revisa su horario de atención, festivos, vacaciones y citas existentes.";
             }
             else
             {

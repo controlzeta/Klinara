@@ -216,24 +216,3 @@ public class PatientPortalFlowTests : IAsyncLifetime
         Assert.Equal(400, response.Status);
     }
 }
-
-/// <summary>
-/// Test fixture to share browser context across tests
-/// </summary>
-[CollectionDefinition("Playwright")]
-public class PlaywrightCollection : ICollectionFixture<PlaywrightFixture> { }
-
-public class PlaywrightFixture : IAsyncLifetime
-{
-    public IPlaywright Playwright { get; private set; } = null!;
-
-    public async Task InitializeAsync()
-    {
-        Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
-    }
-
-    public async Task DisposeAsync()
-    {
-        Playwright.Dispose();
-    }
-}

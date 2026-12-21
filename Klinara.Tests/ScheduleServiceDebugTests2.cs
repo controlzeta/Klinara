@@ -95,8 +95,13 @@ public class ScheduleServiceDebugTests
 
         var service = CreateScheduleService(context);
 
-        var nextMonday = DateTime.UtcNow.AddDays(((int)DayOfWeek.Monday - (int)DateTime.UtcNow.DayOfWeek + 7) % 7);
-        if (nextMonday <= DateTime.UtcNow) nextMonday = nextMonday.AddDays(7);
+        var clinicTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City");
+        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, clinicTimeZone);
+        var daysUntilMonday = ((int)DayOfWeek.Monday - (int)nowLocal.DayOfWeek + 7) % 7;
+        if (daysUntilMonday == 0) daysUntilMonday = 7;
+        var appointmentLocalStart = DateTime.SpecifyKind(
+            nowLocal.Date.AddDays(daysUntilMonday + 7).AddHours(10), DateTimeKind.Unspecified);
+        var appointmentStartUtc = TimeZoneInfo.ConvertTimeToUtc(appointmentLocalStart, clinicTimeZone);
 
         var appointment = new Appointment
         {
@@ -104,8 +109,8 @@ public class ScheduleServiceDebugTests
             ClinicId = clinic.Id,
             DoctorId = doctor.Id,
             PatientId = patient.Id,
-            StartAt = nextMonday.Date.AddHours(10), // Lunes 10:00
-            EndAt = nextMonday.Date.AddHours(10).AddMinutes(30)
+            StartAt = appointmentStartUtc,
+            EndAt = appointmentStartUtc.AddMinutes(30)
         };
 
         // Act

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Klinara.Web.Authorization;
 using Klinara.Web.Data;
@@ -319,9 +320,28 @@ public class UserAdministrationService : IUserAdministrationService
 
     private static string GenerateTempPassword()
     {
-        // Generar contraseña temporal segura: 12 chars, mayúsculas, minúsculas, números, símbolos
-        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%";
-        var random = new Random();
-        return new string(Enumerable.Range(0, 12).Select(_ => chars[random.Next(chars.Length)]).ToArray());
+        const string uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lowercase = "abcdefghijkmnpqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "!@#$%";
+        const string allCharacters = uppercase + lowercase + digits + symbols;
+
+        var password = new char[16];
+        password[0] = Pick(uppercase);
+        password[1] = Pick(lowercase);
+        password[2] = Pick(digits);
+        password[3] = Pick(symbols);
+        for (var index = 4; index < password.Length; index++)
+            password[index] = Pick(allCharacters);
+
+        for (var index = password.Length - 1; index > 0; index--)
+        {
+            var swapIndex = RandomNumberGenerator.GetInt32(index + 1);
+            (password[index], password[swapIndex]) = (password[swapIndex], password[index]);
+        }
+
+        return new string(password);
     }
+
+    private static char Pick(string characters) => characters[RandomNumberGenerator.GetInt32(characters.Length)];
 }
