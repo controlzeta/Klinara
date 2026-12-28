@@ -5,6 +5,7 @@
 @inject ApplicationDbContext DbContext
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
+@inject ILogger<Home> Logger
 
 <PageTitle>Panel Principal - Klinara</PageTitle>
 
@@ -31,15 +32,26 @@
                     }
                 </div>
 
-                <!-- Demo Data Badge -->
-                <div class="k-demo-badge mb-4" role="status" aria-live="polite">
-                    <svg class="k-demo-badge-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M11 17h2v-6h-2v6zm1-15C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z" />
-                    </svg>
-                    <span>Modo demostración - Datos de ejemplo</span>
-                </div>
+                @if (_loadState.IsLoading)
+                {
+                    <div class="alert alert-info d-flex align-items-center gap-2" role="status" aria-live="polite" aria-busy="true">
+                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <span>Cargando datos del panel…</span>
+                    </div>
+                }
+                else if (_loadState.ErrorMessage is not null)
+                {
+                    <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert" aria-live="assertive">
+                        <span>@_loadState.ErrorMessage</span>
+                        <button type="button" class="btn btn-outline-danger" @onclick="RetryLoadDashboardAsync">
+                            Reintentar
+                        </button>
+                    </div>
+                }
             </div>
 
+            @if (_loadState.HasLoaded)
+            {
             <!-- Key Metrics Row (4 Indicadores) -->
             <div class="k-metrics-grid mb-5">
                 <!-- Pacientes -->
@@ -148,8 +160,8 @@
                 <section class="k-dashboard-section k-agenda-section" aria-labelledby="agenda-title">
                     <header class="k-section-header">
                         <h2 id="agenda-title" class="k-section-title">Agenda de Hoy</h2>
-                        <a class="k-section-link" href="staff/appointments">
-                            Ver todo
+                        <a class="k-section-link" href="/calendar">
+                            Ver agenda
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path d="M5 12h14M12 5l7 7-7 7" />
                             </svg>
@@ -237,14 +249,14 @@
                             <h3 id="actions-title" class="k-card-title">Acciones Rápidas</h3>
                         </header>
                         <div class="k-actions-grid" role="list">
-                            <a class="k-action-btn" href="staff/patients/create" role="listitem" aria-label="Nuevo paciente">
+                            <a class="k-action-btn" href="staff/patients" role="listitem" aria-label="Nuevo paciente">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                     <circle cx="9" cy="7" r="4" />
                                 </svg>
                                 <span>Nuevo Paciente</span>
                             </a>
-                            <a class="k-action-btn" href="staff/appointments/create" role="listitem" aria-label="Nueva cita">
+                            <a class="k-action-btn" href="staff/appointments" role="listitem" aria-label="Nueva cita">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
@@ -253,7 +265,7 @@
                                 </svg>
                                 <span>Nueva Cita</span>
                             </a>
-                            <a class="k-action-btn" href="staff/payments/create" role="listitem" aria-label="Registrar pago">
+                            <a class="k-action-btn" href="staff/payments" role="listitem" aria-label="Registrar pago">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                                     <line x1="12" y1="1" x2="12" y2="23" />
                                     <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
@@ -341,14 +353,13 @@
                         {
                             <div class="k-empty-state" role="status">
                                 <p>No hay pagos registrados</p>
-                                <a class="k-empty-action" href="staff/payments/create">
-                                    Registrar primer pago
-                                </a>
+                                <a class="k-empty-action" href="staff/payments">Registrar primer pago</a>
                             </div>
                         }
                     </div>
                 </section>
             </div>
+            }
         </div>
     </Authorized>
     <NotAuthorized>
@@ -385,6 +396,7 @@
 
 @code {
     private readonly CultureInfo _mxCulture = new("es-MX");
+    private readonly DashboardLoadState _loadState = new();
 
     private string? _subdomain;
     private Clinic? _currentClinic;
@@ -400,8 +412,13 @@
     private List<ActivityItem> _recentActivity = new();
     private List<PaymentItem> _recentPayments = new();
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadDashboardAsync();
+
+    private Task RetryLoadDashboardAsync() => LoadDashboardAsync();
+
+    private async Task LoadDashboardAsync()
     {
+        _loadState.StartLoading();
         try
         {
             var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
@@ -409,7 +426,6 @@
 
             if (user.Identity?.IsAuthenticated == true)
             {
-                // Load clinics
                 _clinics = await DbContext.Clinics.Where(c => c.IsActive).ToListAsync();
 
                 var clinicIdClaim = user.FindFirst("ClinicId")?.Value;
@@ -427,17 +443,17 @@
 
                 if (_currentClinic != null)
                 {
-                    // Load metrics
                     await LoadMetricsAsync();
-
-                    // Load dashboard data
                     await LoadDashboardDataAsync();
                 }
             }
+
+            _loadState.MarkLoaded();
         }
-        catch
+        catch (Exception ex)
         {
-            // Silent handling if DB not initialized
+            Logger.LogError(ex, "Error loading the main dashboard data.");
+            _loadState.MarkFailed();
         }
     }
 
