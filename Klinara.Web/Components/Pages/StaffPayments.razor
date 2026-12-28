@@ -18,7 +18,7 @@
             <h2 class="fw-bold text-primary mb-1">Registro de Pagos y Abonos</h2>
             <p class="text-muted mb-0">Gestión de cobros manuales (Efectivo, Tarjeta, SPEI) y saldos</p>
         </div>
-        <button class="btn btn-success" @onclick="() => _showNewModal = true" aria-label="Registrar nuevo pago">
+        <button class="btn btn-success" @onclick="() => _showNewModal = true" aria-label="Registrar nuevo pago" title="Registrar nuevo pago">
             <i class="bi bi-cash me-1" aria-hidden="true"></i> Registrar Pago
         </button>
     </div>
@@ -27,7 +27,7 @@
     {
         <div class="alert alert-info alert-dismissible fade show" role="alert" aria-live="polite">
             @_statusMessage
-            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje"></button>
+            <button type="button" class="btn-close" @onclick="() => _statusMessage = null" aria-label="Cerrar mensaje" title="Cerrar mensaje"></button>
         </div>
     }
 

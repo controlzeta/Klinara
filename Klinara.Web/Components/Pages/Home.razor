@@ -60,7 +60,7 @@
                         <div class="k-metric-header">
                             <h6 class="k-metric-label">Pacientes</h6>
                             <div class="k-metric-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5">
                                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                     <circle cx="9" cy="7" r="4" />
                                 </svg>
@@ -70,9 +70,9 @@
                             @_patientCount
                         </div>
                     </div>
-                    <a class="k-metric-link" href="staff/patients">
+                    <a class="k-metric-link" href="staff/patients" title="Ver directorio de pacientes">
                         Ver directorio
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                             <path d="M5 12h14M12 5l7 7-7 7" />
                         </svg>
                     </a>
@@ -84,7 +84,7 @@
                         <div class="k-metric-header">
                             <h6 class="k-metric-label">Citas Hoy / Próx.</h6>
                             <div class="k-metric-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
                                     <line x1="8" y1="2" x2="8" y2="6" />
@@ -96,9 +96,9 @@
                             @_appointmentCount
                         </div>
                     </div>
-                    <a class="k-metric-link" href="staff/appointments">
+                    <a class="k-metric-link" href="staff/appointments" title="Ver agenda de citas">
                         Ver agenda
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                             <path d="M5 12h14M12 5l7 7-7 7" />
                         </svg>
                     </a>
@@ -110,7 +110,7 @@
                         <div class="k-metric-header">
                             <h6 class="k-metric-label">Total Cobrado</h6>
                             <div class="k-metric-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5">
                                     <line x1="12" y1="1" x2="12" y2="23" />
                                     <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                                 </svg>
@@ -120,12 +120,12 @@
                             @_totalCollected.ToString("C", _mxCulture)
                         </div>
                     </div>
-                    <a class="k-metric-link" href="staff/payments">
-                        Ver finanzas
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path d="M5 12h14M12 5l7 7-7 7" />
-                        </svg>
-                    </a>
+                    <a class="k-metric-link" href="staff/payments" title="Registrar y ver pagos">
+                                                Ver finanzas
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
+                                                    <path d="M5 12h14M12 5l7 7-7 7" />
+                                                </svg>
+                                            </a>
                 </article>
 
                 <!-- Saldo Pendiente -->
@@ -134,7 +134,7 @@
                         <div class="k-metric-header">
                             <h6 class="k-metric-label">Saldo Pendiente</h6>
                             <div class="k-metric-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5">
                                     <circle cx="12" cy="12" r="10" />
                                     <line x1="12" y1="8" x2="12" y2="12" />
                                     <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -147,7 +147,7 @@
                     </div>
                     <a class="k-metric-link" href="staff/payments">
                         Ver adeudos
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                             <path d="M5 12h14M12 5l7 7-7 7" />
                         </svg>
                     </a>
@@ -162,7 +162,7 @@
                         <h2 id="agenda-title" class="k-section-title">Agenda de Hoy</h2>
                         <a class="k-section-link" href="/calendar">
                             Ver agenda
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                                 <path d="M5 12h14M12 5l7 7-7 7" />
                             </svg>
                         </a>
@@ -176,6 +176,7 @@
                                     <time class="k-agenda-time" datetime="@appt.StartAt.ToString("yyyy-MM-ddTHH:mm:ss")">
                                         @appt.StartAt.ToString("HH:mm", _mxCulture)
                                     </time>
+                                    <a href="/calendar" class="k-agenda-link" aria-label="Ver agenda completa">Ver agenda</a>
                                     <div class="k-agenda-info">
                                         <p class="k-agenda-patient">@appt.PatientName</p>
                                         <p class="k-agenda-doctor">Dr. @appt.DoctorName</p>
@@ -189,7 +190,7 @@
                         else
                         {
                             <div class="k-empty-state" role="status">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
                                     <line x1="8" y1="2" x2="8" y2="6" />
@@ -232,7 +233,7 @@
                         else
                         {
                             <div class="k-next-appt-empty">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
                                     <line x1="8" y1="2" x2="8" y2="6" />
@@ -249,15 +250,15 @@
                             <h3 id="actions-title" class="k-card-title">Acciones Rápidas</h3>
                         </header>
                         <div class="k-actions-grid" role="list">
-                            <a class="k-action-btn" href="staff/patients" role="listitem" aria-label="Nuevo paciente">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <a class="k-action-btn" href="staff/patients" role="listitem" aria-label="Nuevo paciente" title="Crear nuevo paciente">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                     <circle cx="9" cy="7" r="4" />
                                 </svg>
                                 <span>Nuevo Paciente</span>
                             </a>
-                            <a class="k-action-btn" href="staff/appointments" role="listitem" aria-label="Nueva cita">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <a class="k-action-btn" href="staff/appointments" role="listitem" aria-label="Nueva cita" title="Crear nueva cita">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                                     <line x1="16" y1="2" x2="16" y2="6" />
                                     <line x1="8" y1="2" x2="8" y2="6" />
@@ -265,15 +266,15 @@
                                 </svg>
                                 <span>Nueva Cita</span>
                             </a>
-                            <a class="k-action-btn" href="staff/payments" role="listitem" aria-label="Registrar pago">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <a class="k-action-btn" href="staff/payments" role="listitem" aria-label="Registrar pago" title="Registrar un nuevo pago">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5" aria-hidden="true">
                                     <line x1="12" y1="1" x2="12" y2="23" />
                                     <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                                 </svg>
                                 <span>Registrar Pago</span>
                             </a>
                             <a class="k-action-btn" href="/portal/@_subdomain" target="_blank" role="listitem" aria-label="Abrir portal del paciente">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                     <polyline points="15 3 21 3 21 9" />
                                     <line x1="10" y1="14" x2="21" y2="3" />
@@ -323,9 +324,9 @@
                 <section class="k-dashboard-card k-payments-section" aria-labelledby="payments-title">
                     <header class="k-card-header">
                         <h2 id="payments-title" class="k-section-title">Pagos Recientes</h2>
-                        <a class="k-section-link" href="staff/payments">
+                        <a class="k-section-link" href="staff/payments" title="Ver pagos registrados">
                             Ver todo
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                                 <path d="M5 12h14M12 5l7 7-7 7" />
                             </svg>
                         </a>
@@ -353,7 +354,7 @@
                         {
                             <div class="k-empty-state" role="status">
                                 <p>No hay pagos registrados</p>
-                                <a class="k-empty-action" href="staff/payments">Registrar primer pago</a>
+                                <a class="k-empty-action" href="staff/payments" title="Registrar primer pago">Registrar primer pago</a>
                             </div>
                         }
                     </div>
@@ -365,14 +366,14 @@
     <NotAuthorized>
         <div class="k-landing">
             <div class="k-landing-content">
-                <svg class="k-landing-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <svg class="k-landing-logo" viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="1.5" aria-hidden="true">
                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-5-13h10v2H7V7zm0 4h10v2H7v-2zm0 4h10v2H7v-2z" />
                 </svg>
                 <h1 class="k-landing-title">Bienvenido a Klinara</h1>
                 <p class="k-landing-subtitle">Sistema integral de gestión de citas, consultorios y portal del paciente.</p>
                 <div class="k-landing-actions">
                     <a class="btn btn-primary btn-lg" href="Account/Login">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
                             <polyline points="10 17 15 12 10 7" />
                             <line x1="15" y1="12" x2="3" y2="12" />
@@ -380,7 +381,7 @@
                         Iniciar Sesión
                     </a>
                     <a class="btn btn-outline-primary btn-lg" href="Account/Register">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="var(--k-blue)" stroke-width="2" aria-hidden="true">
                             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                             <circle cx="9" cy="7" r="4" />
                             <line x1="19" y1="8" x2="19" y2="14" />
@@ -551,7 +552,7 @@
 
         var activities = new List<ActivityItem>();
 
-        // Recent appointments
+        // Recent appointments (include all statuses except cancelled, include NoShow and Rescheduled)
         var recentAppts = await DbContext.Appointments
             .Where(a => a.ClinicId == _currentClinic.Id
                 && a.CreatedAt >= since
@@ -562,7 +563,9 @@
             .Select(a => new ActivityItem
             {
                 Timestamp = a.CreatedAt,
-                Description = $"Cita {GetStatusText(a.Status).ToLower()} para {a.Patient.FullName} con Dr. {a.Doctor.FullName ?? "sin asignar"}",
+                // Show state changes: if status is Rescheduled, show both old and new times
+                // if NoShow, show appropriate description
+                Description = BuildActivityAppointmentsDescription(a),
                 Icon = GetActivityIcon(a.Status),
                 IconClass = GetActivityIconClass(a.Status)
             })
@@ -590,6 +593,17 @@
             .OrderByDescending(a => a.Timestamp)
             .Take(8)
             .ToList();
+    }
+
+    private static string BuildActivityAppointmentsDescription(Appointment a)
+    {
+        // Describe the activity item based on appointment status
+        return a.Status switch
+        {
+            AppointmentStatus.NoShow => $"No-show de {a.Patient.FullName} con Dr. {a.Doctor.FullName ?? "sin asignar"} a las {a.StartAt.ToString("HH:mm")}",
+            AppointmentStatus.Rescheduled => $"Cita reprogramada de {a.StartAt.ToString("HH:mm")} a {a.EndAt.ToString("HH:mm")} para {a.Patient.FullName} con Dr. {a.Doctor.FullName ?? "sin asignar"}",
+            _ => $"Cita {GetStatusText(a.Status).ToLower()} para {a.Patient.FullName} con Dr. {a.Doctor.FullName ?? "sin asignar"}"
+        };
     }
 
     // Status helpers

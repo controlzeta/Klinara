@@ -20,7 +20,7 @@
             <h2 class="fw-bold text-primary mb-1">Agenda de Citas</h2>
             <p class="text-muted mb-0">Gestión de consultas médicas del personal</p>
         </div>
-        <button class="btn btn-primary" @onclick="() => _showNewModal = true" aria-label="Agendar nueva cita">
+        <button class="btn btn-primary" @onclick="() => _showNewModal = true" aria-label="Agendar nueva cita" title="Agendar nueva cita">
             <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Agendar Cita
         </button>
     </div>
@@ -92,10 +92,10 @@
                                     @if (app.Status == AppointmentStatus.Scheduled || app.Status == AppointmentStatus.Confirmed)
                                     {
                                         <div class="btn-group btn-group-sm" role="group" aria-label="Acciones de cita">
-                                            <button class="btn btn-outline-warning" @onclick="() => MarkNoShow(app)" aria-label="Marcar como No-Show: @(app.Patient?.FullName ?? "paciente")">
+                                            <button class="btn btn-outline-warning" @onclick="() => MarkNoShow(app)" aria-label="Marcar como No-Show: @(app.Patient?.FullName ?? "paciente")" title="Marcar como No-Show">
                                                 No-Show
                                             </button>
-                                            <button class="btn btn-outline-danger" @onclick="() => CancelAppointment(app)" aria-label="Cancelar cita de @(app.Patient?.FullName ?? "paciente")">
+                                            <button class="btn btn-outline-danger" @onclick="() => CancelAppointment(app)" aria-label="Cancelar cita de @(app.Patient?.FullName ?? "paciente")" title="Cancelar cita">
                                                 Cancelar
                                             </button>
                                         </div>
